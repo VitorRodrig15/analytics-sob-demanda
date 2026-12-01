@@ -34,8 +34,10 @@ MAX_ROWS = 50  # mesmo limite de tool_consulta_banco (scripts/tools/tools.py)
 
 LLM_MODEL = os.getenv("LLM_MODEL", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning")
 NVIDIA_BASE_URL = os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
-# folga pro canal de raciocinio interno + a resposta narrativa não truncar
-MAX_TOKENS = 500
+# folga pro canal de raciocinio interno + a resposta narrativa não truncar -
+# 500 nao bastava quando resultado_execucao vem com muitas linhas (ate 50,
+# ver MAX_ROWS) pra narrar
+MAX_TOKENS = 1500
 TEMPERATURE = 0.3
 
 RESPOSTA_SYSTEM_PROMPT = f"""\
@@ -201,5 +203,16 @@ def responder(ctx: AgentContext, client: OpenAI) -> str:
     )
     conteudo = (completion.choices[0].message.content or "").strip()
     conteudo = conteudo.split("<|")[0].strip()
+
+    # pode vir vazio quando o limite de tokens acaba no raciocinio interno
+    # antes do texto final (mais provavel com resultado_execucao grande) -
+    # sem isso, ctx.resposta_final ficaria vazio e o roteamento do grafo
+    # trata isso como "ainda nao respondeu", causando um KeyError no grafo.
+    if not conteudo:
+        conteudo = (
+            "Não foi possível gerar a resposta: o resultado foi grande demais "
+            "para narrar no limite de tokens atual. Tente uma pergunta mais "
+            "específica (ex.: filtrando por região ou limitando a quantidade)."
+        )
 
     return conteudo

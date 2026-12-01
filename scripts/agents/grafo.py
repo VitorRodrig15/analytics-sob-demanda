@@ -169,7 +169,10 @@ def montar_grafo():
     grafo.add_conditional_edges(
         "execucao_resposta",
         _rotear_apos_execucao_resposta,
-        {"tentar_de_novo": "gerador_sql", "esgotado": "execucao_resposta", "fim": END},
+        # "ok" entra aqui so como rede de seguranca: nao deveria acontecer
+        # (responder() nao devolve mais resposta_final vazia), mas sem esse
+        # mapeamento um "ok" imprevisto derruba o grafo inteiro com KeyError
+        {"tentar_de_novo": "gerador_sql", "esgotado": "execucao_resposta", "fim": END, "ok": END},
     )
 
     return grafo.compile()
