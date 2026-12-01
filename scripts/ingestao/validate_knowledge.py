@@ -1,15 +1,9 @@
-"""Entregável 2.2/2.3 (E2) - Valida os SQLs do dicionário semântico (passo B1).
+"""Valida os SQLs do dicionário semântico (knowledge/).
 
-Escrevi o dicionário semântico (a pasta knowledge/, com as 18 métricas, as
-13 regras de negócio, as 8 tabelas e os 22 exemplos de pergunta -> SQL) para
-ser a fonte única da verdade que os agentes vão consultar. Mas de nada
-adianta um dicionário bonito se o SQL de referência dentro dele estiver
-quebrado - então este script pega cada bloco de SQL dos arquivos .md e o
-campo "sql" de exemplos_sql.json, e executa de verdade contra o banco.
-
-Tudo roda em transação SOMENTE LEITURA, então não corro risco nenhum de
-alterar dados só por estar validando. Se algum SQL falhar aqui, é sinal de
-que preciso corrigir o dicionário antes de seguir para o chunking (B2).
+Pega cada bloco de SQL dos arquivos .md e o campo "sql" de
+exemplos_sql.json, e executa de verdade contra o banco, em transação
+somente leitura. Um SQL falhando aqui é sinal de corrigir o dicionário
+antes de seguir pro chunking.
 
 Gera o relatorio docs/b1_validacao_sql.md.
 
@@ -38,14 +32,12 @@ def database_url() -> str:
 
 
 def collect_queries() -> list[tuple[str, str, str]]:
-    """Varre o dicionario inteiro e devolve (arquivo, item, sql) de cada
-    consulta encontrada - e assim que junto os 38 SQLs que testo aqui."""
+    """Varre o dicionario inteiro e devolve (arquivo, item, sql) de cada consulta encontrada."""
     queries = []
     for md_file in sorted(KNOWLEDGE_DIR.glob("*.md")):
         text = md_file.read_text(encoding="utf-8")
         for match in SQL_BLOCK.finditer(text):
-            # titulo da secao (##) onde o bloco de SQL esta
-            titles = SECTION.findall(text[: match.start()])
+            titles = SECTION.findall(text[: match.start()])  # titulo da secao (##) onde o bloco esta
             queries.append((md_file.name, titles[-1] if titles else "-", match.group(1)))
 
     examples = json.loads((KNOWLEDGE_DIR / "exemplos_sql.json").read_text(encoding="utf-8"))

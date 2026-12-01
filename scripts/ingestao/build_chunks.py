@@ -1,25 +1,22 @@
-"""Entregável 2.3 (E2) - Chunking do dicionário semântico (passo B2).
+"""Chunking do dicionário semântico.
 
-Com o dicionário validado (B1), o próximo passo foi decidir COMO dividir
-esse conhecimento em pedaços para o RAG buscar. A estratégia que escolhi,
-já desde a E1 (item 1.4 B), foi chunking por UNIDADE SEMÂNTICA, nunca por
-tamanho fixo - cortar um texto a cada N caracteres correria o risco de
-separar uma fórmula do seu próprio filtro obrigatório, por exemplo.
+Divide o conhecimento em pedaços pro RAG buscar. Chunking por unidade
+semântica, nunca por tamanho fixo - cortar a cada N caracteres arriscaria
+separar uma fórmula do seu próprio filtro obrigatório.
 
-Então cada arquivo do dicionário vira chunks do seu jeito:
+Cada arquivo do dicionário vira chunks do seu jeito:
   - metricas.md        -> 1 chunk por métrica      (doc_type = metric)
   - regras_negocio.md  -> 1 chunk por regra        (doc_type = business_rule)
   - tabelas.md         -> 1 chunk por tabela       (doc_type = table_schema)
   - exemplos_sql.json  -> 1 chunk por exemplo      (doc_type = sql_example)
 
-Cada chunk guarda dois textos separados, e essa separação é proposital:
+Cada chunk guarda dois textos separados:
   - search_text: o que vira embedding - parecido com a forma como o gestor
-    pergunta, sem SQL no meio atrapalhando a comparação de significado
-  - content:     o que o agente recebe quando o chunk é encontrado - esse
-    sim com o SQL de referência completo
+    pergunta, sem SQL atrapalhando a comparação de significado
+  - content:     o que o agente recebe quando o chunk é encontrado, com o
+    SQL de referência completo
 
-Saída: data/processed/chunks.jsonl e o relatório docs/b2_chunks.md. Este
-script ainda não gera embeddings - isso é o próximo passo, o bloco C.
+Saída: data/processed/chunks.jsonl e o relatório docs/b2_chunks.md.
 
 Uso (dentro do container):  docker compose exec app python scripts/ingestao/build_chunks.py
 """
@@ -34,11 +31,7 @@ KNOWLEDGE_DIR = ROOT / "knowledge"
 OUTPUT = ROOT / "data" / "processed" / "chunks.jsonl"
 REPORT = ROOT / "docs" / "b2_chunks.md"
 
-# Limite conservador: 512 tokens, o padrao dos modelos E5 (era a familia do
-# modelo que eu tinha planejado originalmente, antes dele ser descontinuado -
-# ver o bloco C). O nemotron-3.5-embed-1b, que acabei usando, aceita textos
-# maiores, mas prefiro manter os chunks curtos porque isso deixa a busca
-# mais precisa (um chunk focado em um so assunto compara melhor).
+# 512 tokens: limite conservador, chunks curtos deixam a busca mais precisa
 MAX_TOKENS = 512
 
 SQL_BLOCK = re.compile(r"```sql\n.*?```", re.DOTALL)
@@ -158,10 +151,7 @@ def example_chunks() -> list[dict]:
 # Contagem de tokens
 # ---------------------------------------------------------------------------
 def token_counter():
-    """Uso o tokenizador real da familia E5 pra medir os tokens, nao uma
-    estimativa - quero saber com precisao se algum chunk estoura o limite.
-    Se o download falhar (sem internet, por exemplo), caio para uma
-    estimativa simples em vez de travar o script."""
+    """Usa o tokenizador real da familia E5; sem internet, cai numa estimativa."""
     try:
         from tokenizers import Tokenizer
         tokenizer = Tokenizer.from_pretrained("intfloat/e5-large-v2")

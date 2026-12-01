@@ -1,36 +1,13 @@
-"""Entregável 5 (E5) - Bateria de testes de integração do grafo completo (5.4/5.5).
+"""Bateria de testes de integração do grafo completo.
 
-Diferente das baterias anteriores (E3 3.5, E4 4.4, que testavam um agente
-isolado), aqui o que se testa é a orquestração: os 5 agentes ligados pelo
-`StateGraph` de `scripts/agents/grafo.py`, incluindo os dois loops de correção
-(Validador -> Gerador de SQL, e Execução -> Gerador de SQL) e os dois casos
-de borda que encerram sem travar (tentativas esgotadas, consulta sem
-resultado).
+Testa a orquestração: os 5 agentes ligados pelo StateGraph
+(scripts/agents/grafo.py), incluindo os dois loops de correção e os casos
+de borda que encerram sem travar. 7 cenários, cobrindo cada aresta do
+grafo pelo menos uma vez (caminho feliz, definição pura, ambígua, loop do
+validador, loop da execução, tentativas esgotadas, consulta sem linhas).
 
-7 cenários, escolhidos para cobrir cada aresta do grafo pelo menos uma vez:
-  1. caminho feliz com dado real (dicionário + banco, sem erro)
-  2. definição pura (pula Gerador de SQL e execução)
-  3. pergunta ambígua (esclarecimento, não consulta nada)
-  4. Validador rejeita na 1a tentativa, aprova na 2a (loop de correção do validador)
-  5. execução falha na 1a tentativa (erro real do Postgres), corrige na 2a
-  6. tentativas esgotadas (métrica indisponível, sem tabela/coluna real possível)
-  7. consulta válida mas sem linhas (período fora dos dados)
-
-LATÊNCIA: cada cenário chama a LLM de 3 a 9 vezes (orquestrador + possíveis
-voltas de gerador_sql/validador/execução). Com o gpt-oss-20b (descontinuado
-em 18/11/2026) isso custava ~130-180s por chamada, e a bateria toda podia
-levar mais de 1h; com o substituto
-(nvidia/nemotron-3-nano-omni-30b-a3b-reasoning) cada chamada leva poucos
-segundos - ver addendum em docs/entregas/E5/README.md. Roda em segundo
-plano, salvando cada resultado assim que fica pronto (mesmo padrão de
-scripts/testes_manuais/run_agent_tests.py da E4).
-
-Os cenários 4, 5 e 6 dependem de o LLM *de fato* errar na primeira tentativa
-- não há mock nem forçar resultado (regra do projeto: nunca mockar a LLM).
-As perguntas foram desenhadas pra tornar o erro provável (tabela fora do
-schema dw, coluna que não existe, métrica sem tabela correspondente), mas o
-resultado real pode variar entre execuções; isso é avaliado manualmente
-depois, lendo o historico de cada cenário.
+Os cenários 4, 5 e 6 dependem da LLM errar de fato na 1a tentativa - nunca
+mockamos a LLM, então o resultado real pode variar entre execuções.
 
 Uso (dentro do container):
     docker compose exec app python scripts/testes_manuais/run_e5_tests.py
@@ -83,12 +60,8 @@ CENARIOS = [
 
 def main() -> None:
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    # Trunca o arquivo no inicio de cada execucao da bateria: sem isso, uma
-    # nova rodada so acrescentaria registros ao .jsonl ja publicado em vez
-    # de substitui-lo, misturando execucoes diferentes no mesmo arquivo de
-    # evidencia. Dentro do loop abaixo continuamos abrindo em modo "a"
-    # (append), que e o que da a seguranca contra crash/corte no meio de
-    # uma bateria longa - so o inicio da bateria toda e que reseta.
+    # reseta o arquivo so no inicio da bateria; o loop abaixo abre em "a"
+    # (append), o que protege contra crash no meio de uma bateria longa
     OUTPUT.write_text("", encoding="utf-8")
     inicio = time.perf_counter()
 
@@ -106,9 +79,7 @@ def main() -> None:
             **asdict(ctx),
         }
         # default=str: resultado_execucao pode trazer Decimal/datetime do
-        # psycopg (colunas numeric/timestamp), que o json padrao nao
-        # serializa - aqui so precisamos do registro legivel no .jsonl, nao
-        # de round-trip de tipo.
+        # psycopg, que o json padrao nao serializa
         with OUTPUT.open("a", encoding="utf-8") as f:
             f.write(json.dumps(registro, ensure_ascii=False, default=str) + "\n")
 

@@ -1,22 +1,15 @@
-"""Entregável 2.4 (E2) - Gera os embeddings e grava no pgvector (passo C2).
+"""Gera os embeddings e grava no pgvector.
 
-Esta é a etapa que transforma os 61 chunks do dicionário (gerados no B2) em
-vetores de verdade, prontos para busca por similaridade. Leio
-data/processed/chunks.jsonl, envio o search_text de cada chunk ao modelo de
-embedding da NVIDIA (em um único lote, não um por um) e gravo tudo na
-tabela rag.documents (schema criado por sql/rag_schema.sql).
+Lê data/processed/chunks.jsonl, envia o search_text de cada chunk ao
+modelo de embedding da NVIDIA (em um único lote) e grava tudo em
+rag.documents (schema criado por sql/rag_schema.sql).
 
-Um detalhe que vale registrar aqui: o modelo de embedding que eu tinha
-planejado originalmente (nv-embedqa-e5-v5) foi descontinuado pela NVIDIA em
-25/08/2026, no meio do desenvolvimento da E2. Testei as alternativas
-disponíveis com perguntas em português e acabei escolhendo o
-nemotron-3.5-embed-1b - mesma precisão do modelo de 8B, só que 10x mais
-rápido. É por isso que o modelo e a dimensão do vetor vêm de variável de
-ambiente, e não estão fixos no código: se a NVIDIA descontinuar este
-também, troco só o .env.
+Modelo em uso: nemotron-3.5-embed-1b (o anterior, nv-embedqa-e5-v5, foi
+descontinuado pela NVIDIA). Modelo e dimensão vêm de variável de
+ambiente, não fixos no código, caso precise trocar de novo.
 
-A carga é idempotente, igual à do load_dw.py: esvazia rag.documents e grava
-de novo, numa única transação.
+Carga idempotente, igual a load_dw.py: esvazia rag.documents e grava de
+novo, numa única transação.
 
 Uso (dentro do container):
     docker compose exec app python scripts/ingestao/embed_chunks.py             -> gera e grava
@@ -50,10 +43,8 @@ def load_chunks() -> list[dict]:
 
 
 def embed(texts: list[str]) -> list[list[float]]:
-    """Gero os embeddings como 'passage' (documento), nao como 'query'. Esses
-    dois tipos sao tratados de forma levemente diferente pelo modelo, e usar
-    o certo em cada ponta (passage aqui, query na busca em search.py) deixa
-    a comparacao de similaridade mais precisa."""
+    """Gera os embeddings como 'passage' (documento), não como 'query' - o
+    mesmo tipo usado na ponta de busca (search.py) deixa a comparação mais precisa."""
     client = NVIDIAEmbeddings(
         model=EMBEDDING_MODEL,
         api_key=os.environ["NVIDIA_API_KEY"],

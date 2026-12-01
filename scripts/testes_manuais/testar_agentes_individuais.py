@@ -1,20 +1,10 @@
-"""Entregável 5 (E5) - Prova de que os 3 agentes com LLM funcionam isolados (5.1).
+"""Prova que os 3 agentes com LLM funcionam isolados: Orquestrador, Gerador
+de SQL e Execução/Resposta (Validador e Semântico/RAG já têm suas próprias
+baterias). Chama cada um com casos que cobrem o que o prompt promete, e
+grava um relatório Markdown com entrada, saída real e espaço pra
+avaliação ✅/❌ por caso.
 
-O Validador (scripts/agents/validador.py, Task 2) e o Agente Semântico/RAG
-(scripts/agents/semantico_rag.py, Task 4) já ficaram comprovados "testáveis sozinhos"
-pelas baterias das Tasks 2 e 4. Faltam os outros 3 agentes que chamam a LLM:
-Orquestrador (Task 5, classifica a intenção), Gerador de SQL (Task 6, escreve
-o SELECT) e Execução/Resposta (Task 7, roda o SQL e escreve a resposta final).
-Este script chama cada um deles isoladamente, com casos escolhidos pra cobrir
-os comportamentos que o prompt de cada agente promete, e grava um relatório
-Markdown com pergunta/entrada, saída real e uma avaliação ✅/❌ por caso -
-mesmo padrão textual do relatório da E4 (docs/e4_testes_agente.md).
-
-Roda 7 chamadas reais de LLM (nenhum mock) via NVIDIA NIM. Originalmente
-cada chamada levava uns 130-180s no gpt-oss-20b (então a bateria toda uns
-15-25 minutos); esse modelo foi descontinuado em 18/11/2026 e a bateria
-agora roda contra o nvidia/nemotron-3-nano-omni-30b-a3b-reasoning, em
-segundos por chamada em vez de minutos - ver addendum no README da E5.
+7 chamadas reais de LLM (nenhum mock) via NVIDIA NIM.
 
 Uso (dentro do container):
     docker compose exec app python scripts/testes_manuais/testar_agentes_individuais.py
@@ -76,11 +66,8 @@ def main() -> None:
         "saida": sql_1,
     })
 
-    # Erro amarrado a algo que o SQL de G1 de fato usa (o filtro de data por
-    # intervalo), não a uma coluna que a query nunca referencia - só assim o
-    # caso consegue provar que o prompt reage de fato ao erro_anterior
-    # (ver nota de revisão no relatório sobre a 1a tentativa, que usava um
-    # erro de "customer_city" irrelevante para esta query de receita).
+    # erro amarrado a algo que o SQL de G1 de fato usa (filtro de data),
+    # pra provar que o prompt reage de verdade ao erro_anterior
     erro_anterior = (
         "A consulta anterior deu timeout: o filtro "
         "\"o.order_purchase_timestamp >= '2017-01-01' AND "
@@ -165,19 +152,16 @@ def main() -> None:
 def escrever_relatorio(casos: list[dict], total_segundos: float) -> None:
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     linhas = [
-        "# 5.1 - Prova de que os 3 agentes com LLM funcionam isolados",
+        "# Prova de que os 3 agentes com LLM funcionam isolados",
         "",
-        f"7 chamadas reais de LLM (NVIDIA NIM, {LLM_MODEL}) contra os 3 agentes que ainda "
-        "não tinham sido comprovados \"testáveis sozinhos\" pelas Tasks anteriores: "
-        "Orquestrador (3 casos), Gerador de SQL (2 casos) e Execução e Resposta (2 casos). "
-        "O Validador (Task 2) e o Agente Semântico/RAG (Task 4) já ficaram comprovados "
-        "pelas baterias daquelas tasks.",
+        f"7 chamadas reais de LLM (NVIDIA NIM, {LLM_MODEL}): Orquestrador (3 casos), "
+        "Gerador de SQL (2 casos) e Execução e Resposta (2 casos). Validador e "
+        "Semântico/RAG já têm suas próprias baterias.",
         "",
         f"Bateria completa rodada em {total_segundos / 60:.1f} min.",
         "",
-        "Avaliação (✅/❌/⚠️) é um primeiro julgamento de quem rodou o script - a "
-        "correção final de julgamento humano é do responsável pela E5, mesmo padrão "
-        "das entregas anteriores.",
+        "Avaliação (✅/❌/⚠️) é um primeiro julgamento de quem rodou o script; "
+        "a palavra final é de julgamento humano.",
         "",
     ]
 

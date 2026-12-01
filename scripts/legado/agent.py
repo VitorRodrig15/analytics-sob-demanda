@@ -1,29 +1,13 @@
-"""Entregáveis 4.1 e 4.2 (E4) - Primeiro agente funcional, com tool calling de verdade.
+"""Primeiro agente funcional, com tool calling de verdade (versão pré-grafo).
 
-Esta é a virada conceitual da E3 para a E4. No rag_pipeline.py (3.3), EU
-decidia o caminho em Python: sempre busca -> sempre monta prompt -> sempre
-chama a LLM, igual pra toda pergunta. Aqui é o contrário: a LLM recebe a
-lista de ferramentas (tools.py, 4.3) e decide sozinha, a cada pergunta,
-se busca no dicionário, se consulta o banco, as duas coisas, ou nenhuma.
+Diferente do rag_pipeline.py, onde o caminho é fixo em Python (busca ->
+monta prompt -> chama LLM sempre), aqui a LLM recebe a lista de
+ferramentas (tools.py) e decide sozinha, a cada pergunta, se busca no
+dicionário, se consulta o banco, as duas coisas, ou nenhuma.
 
-Papel do agente (o que o 4.5 vai documentar com mais detalhe):
-  - Recebe a pergunta de um gestor de negócio.
-  - Decide, chamando busca_vetorial, qual é a definição/fórmula/regra certa
-    antes de supor qualquer coisa de memória.
-  - Se a pergunta pedir um número real (não só uma definição), decide
-    chamar consulta_banco com o SQL que ele mesmo escreve, seguindo a
-    fórmula que acabou de buscar.
-  - Produz uma resposta final em texto, citando a fonte da definição usada.
-
-Isso ainda é UM agente isolado, não os 5 da arquitetura da E1 - é o
-protótipo que mistura um pouco do papel do Agente Semântico/RAG e do
-Agente de Execução. A separação em 5 agentes especializados, orquestrados,
-é o trabalho da E5.
-
-LATÊNCIA: cada "rodada" (decisão da LLM) leva ~130-180s, e uma pergunta
-pode precisar de 2 a 4 rodadas (buscar -> consultar -> responder). Por
-isso o CLI mostra o progresso rodada a rodada - sem isso pareceria travado
-por muitos minutos.
+Isso ainda é UM agente isolado, não os 5 da arquitetura atual - é o
+protótipo que depois virou o Agente Semântico/RAG + Agente de Execução
+separados (ver scripts/agents/).
 
 Uso como módulo:
     from agent import run_agent
@@ -106,8 +90,7 @@ class AgentResult:
 
 def run_agent(pergunta: str, verbose: bool = False) -> AgentResult:
     """Roda o loop do agente: a LLM decide, a cada rodada, se chama uma
-    ferramenta ou se já tem o suficiente para responder. Sem prints por
-    padrão - pensado pra ser chamado de outro script, como os testes do 4.4."""
+    ferramenta ou se já tem o suficiente para responder."""
     client = OpenAI(base_url=NVIDIA_BASE_URL, api_key=os.environ["NVIDIA_API_KEY"])
     messages = [
         {"role": "system", "content": AGENT_SYSTEM_PROMPT},
@@ -118,7 +101,7 @@ def run_agent(pergunta: str, verbose: bool = False) -> AgentResult:
     for rodada in range(1, MAX_RODADAS + 1):
         result.rodadas = rodada
         if verbose:
-            print(f"  rodada {rodada}/{MAX_RODADAS}: chamando a LLM (~130-180s)...")
+            print(f"  rodada {rodada}/{MAX_RODADAS}: chamando a LLM...")
 
         completion = client.chat.completions.create(
             model=LLM_MODEL, messages=messages, tools=TOOLS, tool_choice="auto",
@@ -135,12 +118,8 @@ def run_agent(pergunta: str, verbose: bool = False) -> AgentResult:
 
         messages.append(message)
         for call in tool_calls:
-            # O GPT-OSS as vezes devolve o nome da funcao com um artefato do
-            # seu formato interno de "canais" colado no final, tipo
-            # "consulta_banco<|channel|>commentary" em vez de so
-            # "consulta_banco". Sem isso, cai sempre em "ferramenta
-            # desconhecida" e o agente repete a mesma tentativa ate o limite
-            # de rodadas - foi exatamente o que vi no primeiro teste.
+            # as vezes vem com um artefato colado no final, tipo
+            # "consulta_banco<|channel|>commentary" em vez de so "consulta_banco"
             nome = call.function.name.split("<|")[0]
             args = json.loads(call.function.arguments or "{}")
             if verbose:

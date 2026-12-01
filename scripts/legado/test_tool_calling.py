@@ -1,19 +1,9 @@
-"""Entregável 4.1 (E4) - Teste: o GPT-OSS-20B aceita tool calling? (passo 1 do plano)
+"""Teste: o modelo aceita tool calling?
 
-Antes de desenhar o agente de verdade, preciso confirmar que o modelo
-consegue usar o parametro "tools" da API (formato OpenAI) e devolver uma
-chamada de funcao estruturada, em vez de so texto. Se isso nao funcionar
-aqui, todo o resto da E4 muda de abordagem.
-
-Uso duas ferramentas ficticias de proposito (nao sao as reais do projeto):
-  - "consultar_estoque"   : para uma pergunta que exige usa-la
-  - "consultar_previsao_tempo" : uma ferramenta "isca", que nao deveria ser
-    chamada na pergunta de teste - serve para ver se o modelo so chama
-    quando faz sentido, ou se chama ferramentas aleatoriamente.
-
-LATENCIA: cada chamada leva ~130-180s (ver test_llm.py). Com tool calling
-pode levar 2 chamadas (decisao + resposta final apos o resultado da tool),
-entao este teste pode levar uns 5 minutos.
+Confirma que o modelo usa o parametro "tools" da API (formato OpenAI) e
+devolve uma chamada de funcao estruturada, em vez de só texto. Usa duas
+ferramentas fictícias (não são as reais do projeto): "consultar_estoque"
+(deveria ser chamada) e "consultar_previsao_tempo" (isca, não deveria).
 
 Uso (dentro do container):  docker compose exec app python scripts/legado/test_tool_calling.py
 """
@@ -58,8 +48,7 @@ TOOLS = [
 
 
 def fake_tool_result(name: str, args: dict) -> str:
-    """Simula a execução da ferramenta - aqui so pra testar o protocolo, não
-    o conteúdo real (isso vem no passo 3, com as ferramentas de verdade)."""
+    """Simula a execução da ferramenta - só pra testar o protocolo, não o conteúdo real."""
     if name == "consultar_estoque":
         return json.dumps({"produto": args.get("produto"), "quantidade": 42})
     return json.dumps({"erro": "ferramenta não deveria ter sido chamada nesta pergunta"})
@@ -73,7 +62,7 @@ def main() -> None:
         {"role": "user", "content": "Quantas unidades do produto 'fone de ouvido' temos em estoque?"},
     ]
 
-    print("1/2  enviando a pergunta com 2 ferramentas disponíveis (aguarde ~150s)...")
+    print("1/2  enviando a pergunta com 2 ferramentas disponíveis...")
     completion = client.chat.completions.create(
         model=LLM_MODEL, messages=messages, tools=TOOLS, tool_choice="auto",
         temperature=0.2, max_tokens=800,
@@ -106,7 +95,7 @@ def main() -> None:
         result = fake_tool_result(call.function.name, args)
         messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
 
-    print("\n2/2  mandando o resultado da ferramenta de volta pro modelo (aguarde ~150s)...")
+    print("\n2/2  mandando o resultado da ferramenta de volta pro modelo...")
     completion2 = client.chat.completions.create(
         model=LLM_MODEL, messages=messages, tools=TOOLS, temperature=0.2, max_tokens=800,
     )

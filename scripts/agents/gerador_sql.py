@@ -1,13 +1,9 @@
-"""Entregável 5 (E5) - Agente Gerador de SQL.
+"""Agente Gerador de SQL.
 
-Terceiro agente da arquitetura: depois que o Agente Semântico/RAG (Task 4)
-busca a definição/fórmula certa no dicionário e o Orquestrador (Task 5)
-decide que a pergunta pede dado real, alguém precisa escrever o SELECT.
-Esse "alguém" é este agente - ele só escreve SQL, nunca executa (isso é
-papel do Agente de Execução) e nunca valida (isso é papel do Validador,
-outra task). Recebe o contexto_rag já buscado (não busca nada sozinho) e,
-se a tentativa anterior falhou na execução ou na validação, recebe o
-motivo para corrigir na nova tentativa.
+Depois que o Agente Semântico/RAG busca a definição/fórmula certa e o
+Orquestrador decide que a pergunta pede dado real, este agente escreve o
+SELECT. Só escreve - não executa (Agente de Execução) e não valida
+(Validador, que pode devolver a tentativa para corrigir).
 
 Uso como módulo:
     from openai import OpenAI
@@ -22,18 +18,8 @@ from prompt_base import DATA_REFERENCIA, PERFIL_VORTEX
 
 LLM_MODEL = os.getenv("LLM_MODEL", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning")
 NVIDIA_BASE_URL = os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
-# 4000, não 1500: a bateria de testes de integração real (Task 5.5,
-# docs/e5_testes_integracao.jsonl) mostrou que 700 (e depois 1500) ainda
-# truncava a resposta antes do SELECT saír inteiro em perguntas mais
-# complexas - rejeições do Validador do tipo "Esperado exatamente 1
-# instrucao SQL, encontrado 0" eram, na verdade, saída vazia/truncada do
-# gerador, nenhuma uma violação real de schema/tipo de statement. Mesmo
-# artefato de canal de raciocínio interno visto no agent.py da E4 e no
-# orquestrador.py da E5 - lição carregada de lá. Após a migração de modelo
-# de 18/11/2026 (gpt-oss-20b -> nvidia/nemotron-3-nano-omni-30b-a3b-reasoning,
-# ver addendum no README da E5), uma pergunta comparativa complexa gastou
-# 2223 tokens só de raciocínio antes do SQL final (confirmado testando
-# 1500/2500/4000 diretamente contra a API) - 4000 cobre isso com folga.
+# folga generosa: perguntas mais complexas gastam bastante no raciocinio
+# interno antes do SQL final sair por completo.
 MAX_TOKENS = 4000
 TEMPERATURE = 0.2
 
@@ -91,9 +77,8 @@ def gerar_sql(
     erro_anterior: str | None,
     client: OpenAI,
 ) -> str:
-    """Gera a consulta SQL para a pergunta, usando o contexto do dicionário
-    semântico já buscado por outro agente. Não executa nem valida o SQL -
-    só escreve a string, limpa de cercas de markdown se vierem."""
+    """Gera a consulta SQL a partir da pergunta e do contexto já buscado.
+    Não executa nem valida - só escreve a string, limpa de markdown se vier."""
     user_content = (
         f"Pergunta do gestor: {pergunta}\n\n"
         f"Contexto do dicionário semântico:\n{_formatar_contexto(contexto_rag)}"
@@ -113,30 +98,21 @@ def gerar_sql(
     escolha = completion.choices[0]
     conteudo = (escolha.message.content or "").strip()
 
-    # finish_reason == "length" é um modo de falha diferente de uma
-    # resposta vazia/truncada por outro motivo: o MAX_TOKENS acabou antes
-    # do modelo terminar o SELECT. Isso não deve "parecer" uma resposta
-    # saudável igual a uma string vazia comum (achado da revisão final:
-    # era exatamente essa truncagem, não uma violação real de schema, que
-    # causava toda rejeição do Validador na bateria de integração) - loga
-    # no próprio conteúdo retornado pra quem for investigar o
-    # erro_anterior/motivo_rejeicao no historico não confundir isso com
-    # "a LLM simplesmente não respondeu nada".
+    # finish_reason "length" = truncou por limite de tokens, não é uma
+    # resposta vazia comum - deixa isso explícito pra quem for investigar depois
     if escolha.finish_reason == "length" and not conteudo:
         conteudo = (
             "-- ERRO: resposta truncada por limite de tokens (finish_reason=length), "
             "sem SQL completo gerado"
         )
 
-    # Mesmo artefato de canal interno visto no agent.py (E4) e no
-    # orquestrador.py (E5): a LLM as vezes cola algo como
-    # "SELECT ...<|channel|>commentary" no final.
+    # a LLM as vezes cola algo como "SELECT ...<|channel|>commentary" no final
     conteudo = conteudo.split("<|")[0].strip()
 
-    # Remove cercas de código markdown (```sql ou ```), se vierem.
+    # remove cercas de markdown (```sql ou ```), se vierem
     if conteudo.startswith("```"):
         linhas = conteudo.split("\n")
-        linhas = linhas[1:]  # remove a linha de abertura (``` ou ```sql)
+        linhas = linhas[1:]
         if linhas and linhas[-1].strip() == "```":
             linhas = linhas[:-1]
         elif linhas and linhas[-1].strip().endswith("```"):

@@ -1,26 +1,10 @@
-"""Entregável 3.5 (E3) - Bateria de testes qualitativos do pipeline RAG.
+"""Bateria de testes qualitativos do pipeline RAG (rag_pipeline.py).
 
-Depois de ter o pipeline (3.3) e o prompt (3.4) prontos, faltava provar que
-tudo isso funciona de verdade, não só na teoria. Este script roda 12
-perguntas (passei do mínimo de 10 pedido pelo entregável) pelo pipeline
-end-to-end e salva cada resposta, pra eu avaliar depois, com calma, em 3
-critérios: correção, relevância do contexto recuperado e citação de fontes.
-
-Escolhi as perguntas de propósito para cobrir situações bem diferentes: as
-4 intenções do dicionário (agregação, comparação, tendência, ranking), mais
-uma regra de negócio, uma métrica indisponível (margem de lucro), uma
-pergunta de segurança e uma sobre o que tem numa tabela - pra testar o
-agente em cenários variados, não só nas perguntas "fáceis" que eu sei que
-vão dar certo.
-
-Foi rodando esta bateria que encontrei os dois problemas mais sérios da
-semana (datas erradas e uma resposta cortada por falta de tokens) - os dois
-já documentados e corrigidos no system prompt (3.4) e no rag_pipeline.py.
-
-LATÊNCIA: cada pergunta leva ~130-180s, então a bateria toda leva uns 25-35
-minutos. Por isso rodo isto em segundo plano, e o script salva cada
-resultado assim que fica pronto, sem esperar o final pra gravar - se algo
-travar no meio, não perco o que já foi respondido.
+Roda 12 perguntas pelo pipeline end-to-end, cobrindo as 4 intenções do
+dicionário (agregação, comparação, tendência, ranking) mais regra de
+negócio, métrica indisponível, segurança e descrição de tabela. Salva
+cada resposta assim que fica pronta, pra avaliar depois em 3 critérios:
+correção, relevância do contexto e citação de fontes.
 
 Uso (dentro do container):
     docker compose exec app python scripts/testes_manuais/run_qualitative_tests.py

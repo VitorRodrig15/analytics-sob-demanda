@@ -1,13 +1,7 @@
-"""Entregável 5 (E5) - O grafo (itens 5.2 e 5.3).
+"""O grafo: liga os 5 agentes num StateGraph do LangGraph, usando as funções
+de roteamento de grafo_routing.py como arestas condicionais.
 
-Último passo da arquitetura multiagente: liga os 5 agentes já construídos e
-testados isoladamente (Tasks 4-7) num `StateGraph` do LangGraph, usando as
-funções de roteamento puras da Task 3 (scripts/agents/grafo_routing.py) como
-arestas condicionais. Este módulo não contém nenhuma lógica de negócio nova
-- só orquestra quem já existe.
-
-Formato do grafo (docs/entregas/E5/design.md, com a categoria
-fora_de_escopo adicionada na E6 - ver docs/entregas/E5/README.md):
+Fluxo (ver docs/entregas/E5/design.md):
     orquestrador --esclarecimento--> execucao_resposta --> END
     orquestrador --fora_de_escopo--> execucao_resposta --> END
     orquestrador --com_contexto--> semantico_rag
@@ -48,15 +42,10 @@ from validador import validar_sql
 
 NVIDIA_BASE_URL = os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
 
-# Nota sobre o "State type" do StateGraph: a versão instalada (langgraph
-# 1.2.19) aceita uma dataclass comum (AgentContext) como schema do
-# StateGraph diretamente - confirmado rodando um grafo de 1 nó e inspecionando
-# o tipo recebido dentro do nó (state.AgentContext, não um dict e não um
-# TypedDict). Não foi preciso criar um TypedDict espelhando os campos.
-# Detalhe que importa pro resto do módulo: cada nó RECEBE uma instância real
-# de AgentContext (pode chamar ctx.registrar(...) normalmente), mas o
-# `.invoke()` do grafo compilado DEVOLVE um dict simples (não uma
-# AgentContext) - por isso run_grafo() reconstrói a dataclass no final.
+# O StateGraph aceita a dataclass AgentContext direto como schema (sem
+# precisar de um TypedDict). Cada nó recebe uma instância real de
+# AgentContext, mas .invoke() devolve um dict simples - por isso run_grafo()
+# reconstrói a dataclass no final.
 
 
 def no_orquestrador(ctx: AgentContext, client: OpenAI) -> AgentContext:
@@ -74,16 +63,10 @@ def no_semantico_rag(ctx: AgentContext) -> AgentContext:
 
 
 def no_gerador_sql(ctx: AgentContext, client: OpenAI) -> AgentContext:
-    # Motivo do erro da tentativa anterior (se houver), para o gerador
-    # corrigir - prioriza o erro de execucao (mais recente/especifico) e cai
-    # para o motivo de rejeicao do validador, mesma precedencia usada em
-    # execucao_resposta._montar_user_content.
+    # erro da tentativa anterior (se houver), pro gerador corrigir
     erro_anterior = ctx.erro_execucao or ctx.motivo_rejeicao
 
-    # Limpa o estado da tentativa anterior ANTES de gerar o novo SQL - sem
-    # isso, validacao_ok/motivo_rejeicao/erro_execucao de uma tentativa
-    # anterior vazam pro roteamento do proximo passo (validador ou execucao)
-    # ou pra logica de mensagem de responder().
+    # limpa o estado da tentativa anterior antes de gerar o novo SQL
     ctx.validacao_ok = None
     ctx.motivo_rejeicao = None
     ctx.erro_execucao = None
@@ -100,9 +83,6 @@ def no_validador(ctx: AgentContext) -> AgentContext:
         ctx.registrar("validador: SQL aprovado")
     else:
         ctx.motivo_rejeicao = resultado.motivo
-        # Incrementa tentativas no momento exato em que marca
-        # validacao_ok = False - e esse valor que rotear_apos_validador le
-        # logo depois, pra decidir "tentar_de_novo" ou "esgotado".
         ctx.tentativas += 1
         ctx.registrar(
             f"validador: SQL rejeitado ({resultado.motivo}) - tentativa {ctx.tentativas}"
@@ -111,17 +91,9 @@ def no_validador(ctx: AgentContext) -> AgentContext:
 
 
 def no_execucao_resposta(ctx: AgentContext, client: OpenAI) -> AgentContext:
-    # So executa o SQL se houver um SQL aprovado pelo validador esperando
-    # execucao (ctx.validacao_ok is True) e ainda nao tentado nesta
-    # passagem. ctx.erro_execucao is None faz parte dessa guarda por um
-    # motivo especifico: quando rotear_apos_execucao devolve "esgotado" (ver
-    # _rotear_apos_execucao_resposta), a aresta condicional reentra neste
-    # mesmo no "execucao_resposta" (self-loop) em vez de voltar pro
-    # gerador_sql - nesse caso ctx.erro_execucao ainda esta preenchido com o
-    # erro da ultima tentativa (so o gerador_sql limpa esse campo, e nao
-    # passamos por ele no caminho esgotado), e por isso cai direto pra
-    # responder() com esse erro, sem tentar executar de novo o mesmo SQL
-    # que ja falhou e esgotou as tentativas.
+    # So executa se houver SQL aprovado e ainda nao tentado nesta passagem.
+    # ctx.erro_execucao is None evita reexecutar o mesmo SQL que ja esgotou
+    # as tentativas (caminho "esgotado" reentra neste mesmo no).
     if (
         ctx.validacao_ok is True
         and ctx.resultado_execucao is None
@@ -133,9 +105,6 @@ def no_execucao_resposta(ctx: AgentContext, client: OpenAI) -> AgentContext:
             total = resultado.get("total_retornado") if resultado else 0
             ctx.registrar(f"execucao_resposta: SQL executado, {total} linha(s)")
         else:
-            # Incrementa tentativas no momento exato em que marca
-            # erro_execucao - e esse valor que rotear_apos_execucao le logo
-            # depois.
             ctx.erro_execucao = erro
             ctx.tentativas += 1
             ctx.registrar(
@@ -149,29 +118,18 @@ def no_execucao_resposta(ctx: AgentContext, client: OpenAI) -> AgentContext:
 
 
 def _rotear_apos_execucao_resposta(ctx: AgentContext) -> str:
-    """Decide se execucao_resposta encerra o grafo (END) ou volta pro
-    gerador_sql.
+    """Decide se execucao_resposta encerra (END) ou volta pro gerador_sql.
 
-    So se baseia em ctx.resposta_final (nao em ctx.erro_execucao) porque o
-    caminho "esgotado" reentra no proprio no execucao_resposta (self-loop,
-    ver no_execucao_resposta) deixando ctx.erro_execucao preenchido mesmo
-    DEPOIS de ja ter escrito a resposta final de falha nessa segunda
-    passagem - se checassemos erro_execucao aqui, esse caso ficaria votando
-    "esgotado" pra sempre (bug de loop infinito encontrado rodando a fiacao
-    do grafo com stubs antes do run real). resposta_final so fica vazio
-    enquanto o no ainda nao chamou responder() - ou seja, exatamente quando
-    acabou de rodar o SQL nesta passagem e bateu um erro real."""
+    Usa ctx.resposta_final em vez de ctx.erro_execucao: o caminho "esgotado"
+    reentra neste mesmo nó e deixa erro_execucao preenchido mesmo depois de
+    já ter escrito a resposta final de falha."""
     if ctx.resposta_final:
         return "fim"
     return rotear_apos_execucao(ctx)
 
 
 def montar_grafo():
-    """Monta e compila o StateGraph com os 5 agentes e o loop de correcao.
-
-    O client da OpenAI/NVIDIA e construido uma unica vez aqui e injetado via
-    closure nos nos que precisam de LLM (orquestrador, gerador_sql,
-    execucao_resposta) - nao criamos um client novo a cada chamada de no."""
+    """Monta e compila o StateGraph com os 5 agentes e o loop de correcao."""
     client = OpenAI(base_url=NVIDIA_BASE_URL, api_key=os.environ["NVIDIA_API_KEY"])
 
     grafo = StateGraph(AgentContext)
@@ -218,19 +176,12 @@ def montar_grafo():
 
 
 def run_grafo(pergunta: str, verbose: bool = False) -> AgentContext:
-    """Roda o grafo completo para uma pergunta e devolve o AgentContext
-    final (reconstruido a partir do dict que .invoke() devolve - ver nota no
-    topo do modulo sobre o State type do StateGraph)."""
+    """Roda o grafo completo e devolve o AgentContext final."""
     compilado = montar_grafo()
     estado_inicial = AgentContext(pergunta=pergunta)
 
     # recursion_limit alto o bastante pra cobrir o loop de correcao
-    # (gerador_sql -> validador -> execucao_resposta -> gerador_sql, ate
-    # MAX_TENTATIVAS=3 vezes) sem bater no limite padrao do LangGraph.
-    # verbose nao altera nada aqui: a impressao passo a passo (main()) e
-    # feita depois, lendo ctx.historico, porque os nos ja rodam de forma
-    # sincrona dentro de .invoke() - nao ha progresso incremental pra
-    # mostrar durante a chamada.
+    # (ate MAX_TENTATIVAS=3 voltas) sem bater no limite padrao do LangGraph
     resultado_dict = compilado.invoke(estado_inicial, config={"recursion_limit": 50})
 
     return AgentContext(**resultado_dict)

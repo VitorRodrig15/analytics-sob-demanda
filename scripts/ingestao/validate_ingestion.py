@@ -1,23 +1,14 @@
-"""Entregável 2.5 (E2) - Validação da ingestão, o fechamento da semana (passo D1).
+"""Validação da ingestão - confere tudo de ponta a ponta numa passada só.
 
-Depois de montar o ambiente (2.1), carregar os dados (2.2), escrever e
-dividir o dicionário (2.3) e gerar os embeddings (2.4), este script é o meu
-"exame geral": reúne numa passada só todas as evidências de que a E2
-funcionou de ponta a ponta, em vez de eu confiar de olho que cada peça
-separada deu certo.
-
-As 5 frentes que confiro:
-  1. Ambiente: PostgreSQL + pgvector realmente ativos
+5 frentes:
+  1. Ambiente: PostgreSQL + pgvector ativos
   2. Dados de negocio: linhas por tabela do dw batendo com o esperado dos CSVs
   3. Base vetorial: chunks por tipo, dimensao do vetor, modelo e indice HNSW
-  4. Amostra de embeddings (pra mostrar que nao sao so NULLs)
-  5. Busca de teste: 12 perguntas em portugues, escritas com palavras
-     diferentes das do dicionario de proposito, pra provar que a busca
-     funciona por significado e nao so por coincidencia de texto
+  4. Amostra de embeddings
+  5. Busca de teste: 12 perguntas em portugues, com palavras diferentes das
+     do dicionario, pra provar que a busca funciona por significado
 
-Tudo somente leitura - nada e alterado no banco so por estar validando.
-Gera o relatorio docs/d1_validacao_ingestao.md, que uso como evidencia na
-apresentacao semanal.
+Tudo somente leitura. Gera o relatorio docs/d1_validacao_ingestao.md.
 
 Uso (dentro do container):  docker compose exec app python scripts/ingestao/validate_ingestion.py
 """
@@ -52,9 +43,8 @@ DW_TABLES = {
     "order_reviews": "olist_order_reviews_dataset.csv",
 }
 
-# As 12 perguntas de teste - escrevi cada uma pensando em como um gestor de
-# verdade perguntaria, nunca copiando o texto do dicionario. Qualquer um dos
-# ids esperados aparecendo entre os 3 primeiros resultados conta como acerto.
+# 12 perguntas de teste, escritas como um gestor perguntaria (nao copiando
+# o texto do dicionario). Qualquer id esperado entre os 3 primeiros conta como acerto.
 SEARCH_TESTS = [
     ("Qual o valor médio gasto em cada compra?",
      {"metric:ticket-medio", "sql_example:ex03"}),

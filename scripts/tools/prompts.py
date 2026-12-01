@@ -1,32 +1,16 @@
-"""Entregável 3.4 (E3) - Prompt engineering inicial: system prompt + contexto.
+"""Prompt engineering inicial (versão pré-grafo): system prompt + contexto.
 
-Este arquivo define como a pergunta do gestor e os chunks recuperados (3.1)
-se encaixam antes de ir para a LLM (3.2). Nesta etapa do projeto, o agente
-ainda responde com base só no DICIONÁRIO (explica métricas, regras, tabelas
-e exemplos, citando a fonte) - ele ainda não gera nem executa SQL de
-verdade no banco dw. Isso entra com o Agente Gerador de SQL e o Agente de
-Execução, na E4/E5.
-
-Dois blocos fazem o trabalho:
-  SYSTEM_PROMPT    - as instrucoes fixas, que valem pra toda conversa
-  build_messages() - monta a lista de mensagens (system + user) pronta
-                      para client.chat.completions.create(messages=...)
-
-O SYSTEM_PROMPT passou por um ajuste no mesmo dia em que escrevi: depois
-dos testes qualitativos (3.5) mostrarem o agente usando datas erradas
-(2026 e 2023 em vez de 2018, a referencia fixa do projeto), acrescentei a
-data direto aqui como um fato que nao depende da busca encontrar o chunk
-certo. Tambem reforcei a regra de citacao de fonte e a de nao mostrar SQL
-sem pedido - um lembrete de que um modelo de linguagem nao obedece 100% uma
-regra de prompt so porque ela esta escrita, por mais clara que seja.
+Monta como a pergunta do gestor e os chunks recuperados se encaixam antes
+de ir pra LLM. Nesta etapa o agente só responde com base no dicionário
+(métricas, regras, tabelas, exemplos, citando a fonte) - ainda não gera
+nem executa SQL de verdade (isso veio com o Gerador de SQL e o Agente de
+Execução, mais pra frente).
 
 Uso como modulo (de outro script em scripts/):
     from prompts import build_messages
     messages = build_messages(pergunta, chunks)
 
-Uso como CLI, para ver o prompt montado sem chamar a LLM (ela demora
-~150s por chamada - ver a nota de latencia em test_llm.py). Esse e o
-comando mais seguro pra demonstrar ao vivo, porque e instantaneo:
+Uso como CLI, para ver o prompt montado sem chamar a LLM (instantâneo):
     docker compose exec app python scripts/tools/prompts.py "qual o ticket medio?"
 """
 import argparse
@@ -72,9 +56,7 @@ que dependeria de rodar uma consulta, explique a fórmula e avise que a \
 consulta em si ainda não está conectada.\
 """
 
-# Cabecalho de cada chunk no bloco de contexto: identifica a fonte para a
-# citacao (regra 3 do system prompt, que agora e obrigatoria) e deixa claro
-# o tipo de conhecimento que esta chegando pra LLM.
+# cabecalho de cada chunk no bloco de contexto, pra citacao e pro tipo de conhecimento
 _TIPO_LABEL = {
     "metric": "Métrica",
     "business_rule": "Regra de negócio",

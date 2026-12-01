@@ -1,22 +1,4 @@
-"""Entregável 4.3 (E4) - Definição das tools/functions do agente.
-
-Duas ferramentas de verdade, cada uma resolvendo uma parte do que o
-Agente Semântico/RAG e o Agente de Execução (desenhados na E1) fazem:
-
-  busca_vetorial  - consulta o schema rag (o dicionário). Reusa o retrieve()
-                    que já existe desde o 3.1, sem reescrever nada.
-  consulta_banco  - roda um SELECT de verdade contra o schema dw, pela
-                    PRIMEIRA vez no projeto. Usa a role agente_leitura
-                    (sql/agent_readonly_role.sql), criada antes desta
-                    ferramenta existir de propósito: mesmo que o agente
-                    "decida" algo além de SELECT, é o PostgreSQL quem
-                    recusa - a validação aqui dentro é só uma primeira
-                    camada, não substitui o Agente Validador da E5.
-
-Decidi NÃO criar uma terceira tool "formata_resposta": formatar a resposta
-final é só a mensagem de texto comum que a LLM escreve depois de ter o que
-precisa - não existe nenhum código a executar ali, então vira tool call
-seria uma complicação sem necessidade.
+"""Tools (functions) que o agente usa: busca no dicionário semântico e consulta no banco.
 
 Uso (de outro script):
     from tools import TOOLS, execute_tool
@@ -35,9 +17,8 @@ from search import retrieve
 MAX_ROWS = 50          # nenhuma consulta devolve mais que isso pro agente
 STATEMENT_CHARS = 4000  # limite de tamanho do SQL que aceitamos ler
 
-# Palavras que bloqueiam a consulta aqui mesmo, antes de chegar no banco -
-# defesa em profundidade. A trava que realmente importa é a role
-# agente_leitura (read-only de verdade), não esta lista.
+# Bloqueia aqui mesmo antes de chegar no banco. A trava que importa de
+# verdade é a role agente_leitura (read-only), isso aqui é só uma camada a mais.
 FORBIDDEN = re.compile(
     r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|GRANT|REVOKE|CREATE|CALL|COPY)\b",
     re.IGNORECASE,
@@ -89,8 +70,7 @@ TOOLS = [
 
 
 def agent_database_url() -> str:
-    """Monta a connection string do usuario agente_leitura, reaproveitando
-    host/porta/banco de DATABASE_URL e trocando so o usuario e a senha."""
+    """Connection string do usuario agente_leitura (reusa host/porta/banco de DATABASE_URL)."""
     base = os.getenv("DATABASE_URL", "postgresql://analytics:analytics@localhost:5432/analytics")
     base = base.replace("postgresql+psycopg://", "postgresql://")
     parts = urlsplit(base)
@@ -101,10 +81,7 @@ def agent_database_url() -> str:
 
 
 def tool_busca_vetorial(pergunta: str, k: int = 3) -> str:
-    # O embedding em si e rapido (~1-2s), mas a API da NVIDIA as vezes
-    # devolve um erro 500 transitorio (visto na pratica). Uma retentativa
-    # curta resolve a maioria dos casos sem gastar uma rodada inteira do
-    # agente (~150s) so por causa de um erro passageiro.
+    # a API da NVIDIA as vezes devolve um 500 passageiro; 1 retentativa resolve
     try:
         chunks = retrieve(pergunta, k=k)
     except Exception:
@@ -139,8 +116,7 @@ def tool_consulta_banco(sql: str) -> str:
                 columns = [d.name for d in cur.description]
                 rows = cur.fetchall()
     except psycopg.Error as exc:
-        # Devolve o erro pro agente poder corrigir sozinho (mesmo principio
-        # do loop de correcao da arquitetura da E1), sem derrubar o script.
+        # devolve o erro pro agente corrigir sozinho, sem derrubar o script
         return json.dumps({"erro": str(exc).splitlines()[0]})
 
     return json.dumps(
@@ -153,10 +129,7 @@ def tool_consulta_banco(sql: str) -> str:
 def execute_tool(name: str, arguments: dict) -> str:
     """Despacha para a função certa a partir do nome que a LLM pediu.
 
-    Qualquer exceção (erro transitório da API da NVIDIA, timeout, etc.) é
-    pega aqui e vira um JSON de erro, nunca derruba o loop do agente - uma
-    ferramenta falhar deve ser algo que o agente consegue ver e reagir,
-    igual já fazíamos com erro de SQL, não um crash do processo inteiro.
+    Qualquer exceção vira um JSON de erro, nunca derruba o processo.
     """
     try:
         if name == "busca_vetorial":

@@ -1,16 +1,10 @@
-"""Entregável 2.2 (E2) - Limpeza e carga dos dados do Olist no schema dw (passo A3).
+"""Limpeza e carga dos dados do Olist no schema dw.
 
-Esse é o script que fecha o ciclo da ingestão: lê os CSVs de data/raw/olist,
-aplica cada regra de limpeza que o relatório do A1 (profile_data.py) revelou
-ser necessária e grava tudo nas 8 tabelas do schema dw, criadas no A2
-(sql/dw_schema.sql). Nenhuma regra aqui foi "achismo" - cada uma corresponde
-a um problema real que medi antes de mexer nos dados.
+Lê os CSVs de data/raw/olist, aplica as regras de limpeza encontradas no
+profile_data.py e grava nas 8 tabelas do schema dw (sql/dw_schema.sql).
 
-A carga é idempotente de propósito: esvazia as tabelas e carrega tudo de
-novo, numa única transação. Isso significa que posso rodar este script
-quantas vezes quiser - se uma regra de limpeza mudar amanhã, é só rodar de
-novo, sem risco de duplicar nada ou deixar o banco pela metade se algo
-falhar no meio do caminho.
+Carga idempotente de propósito: esvazia as tabelas e carrega tudo de
+novo, numa única transação - pode rodar quantas vezes quiser.
 
 Uso (dentro do container):
     docker compose exec app python scripts/ingestao/load_dw.py             -> limpa e carrega
@@ -39,17 +33,14 @@ REGION_BY_STATE = {
     "PR": "Sul", "RS": "Sul", "SC": "Sul",
 }
 
-# 2 categorias de produto nao tinham traducao no arquivo original do Kaggle -
-# tive que traduzir na mao pra nenhum produto ficar sem o campo em ingles.
+# 2 categorias sem traducao no CSV original do Kaggle
 MISSING_TRANSLATIONS = {
     "pc_gamer": "pc_gamer",
     "portateis_cozinha_e_preparadores_de_alimentos": "portable_kitchen_and_food_preparers",
     "sem_categoria": "no_category",
 }
 
-# Limites aproximados do territorio brasileiro. Uso isso so pra descartar as
-# ~42 coordenadas que vinham erradas (fora do Brasil) do calculo da media de
-# lat/lng de cada CEP - sem isso, a media de alguns CEPs saia deslocada.
+# limites aproximados do territorio brasileiro, pra descartar coordenadas invalidas
 BRAZIL_LAT = (-34.0, 5.5)
 BRAZIL_LNG = (-74.0, -34.0)
 
@@ -82,21 +73,18 @@ def to_int(df: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
-# Limpeza por tabela - cada funcao abaixo resolve um ou mais achados do A1
+# Limpeza por tabela
 # ---------------------------------------------------------------------------
 def clean_geolocation() -> pd.DataFrame:
-    # Aqui que agrego 1 milhao de linhas para 19 mil (1 por CEP). Importante:
-    # isso NAO e so "remover duplicata" - a maior parte sao pontos de GPS
-    # genuinamente diferentes dentro do mesmo CEP (um CEP de 5 digitos cobre
-    # uma regiao inteira, nao um endereco unico). Faco a media de lat/lng e
-    # pego a cidade/estado mais frequente de cada CEP.
+    # agrega ~1 milhao de linhas para 19 mil (1 por CEP): um CEP cobre uma
+    # regiao inteira, nao um endereco unico. Media de lat/lng + cidade/estado
+    # mais frequente de cada CEP.
     geo = read_csv("olist_geolocation_dataset.csv")
     geo["geolocation_city"] = normalize_city(geo["geolocation_city"])
     inside = geo["geolocation_lat"].between(*BRAZIL_LAT) & geo["geolocation_lng"].between(*BRAZIL_LNG)
     zip_col = "geolocation_zip_code_prefix"
 
     coords = geo[inside].groupby(zip_col)[["geolocation_lat", "geolocation_lng"]].mean()
-    # cidade/estado mais frequentes de cada CEP
     place = (
         geo.groupby([zip_col, "geolocation_city", "geolocation_state"]).size()
         .reset_index(name="n")
@@ -110,9 +98,6 @@ def clean_geolocation() -> pd.DataFrame:
 
 
 def clean_customers() -> pd.DataFrame:
-    # Padronizo a cidade (sem acento, minuscula) e crio a coluna de regiao
-    # a partir do estado - o dataset so vem com UF, mas o problema de
-    # negocio pede analise "por regiao", entao resolvi isso aqui na carga.
     df = read_csv("olist_customers_dataset.csv")
     df["customer_city"] = normalize_city(df["customer_city"])
     df["customer_region"] = df["customer_state"].map(REGION_BY_STATE)
@@ -127,15 +112,11 @@ def clean_sellers() -> pd.DataFrame:
 
 
 def clean_products() -> pd.DataFrame:
-    # O CSV original vem com "lenght" escrito errado (faltando o "t") em duas
-    # colunas - corrijo aqui pra ninguem, nem o agente de IA depois, tropecar
-    # nesse erro de digitacao do Kaggle.
+    # o CSV original vem com "lenght" escrito errado (faltando o "t")
     df = read_csv("olist_products_dataset.csv").rename(columns={
         "product_name_lenght": "product_name_length",
         "product_description_lenght": "product_description_length",
     })
-    # 610 produtos vinham sem categoria - em vez de descartar (e perder a
-    # receita deles), mantenho e marco como "sem_categoria".
     df["product_category_name"] = df["product_category_name"].fillna("sem_categoria")
 
     translation = read_csv("product_category_name_translation.csv")
@@ -172,17 +153,14 @@ def clean_order_payments() -> pd.DataFrame:
 
 
 def clean_order_reviews() -> pd.DataFrame:
-    # 814 avaliacoes tinham o mesmo review_id repetido (o A1 pegou isso) -
-    # por isso a chave real da tabela e review_id + order_id, nao so review_id.
+    # review_id vem duplicado em algumas linhas - a chave real e review_id + order_id
     df = read_csv("olist_order_reviews_dataset.csv", ["review_creation_date", "review_answer_timestamp"])
     for col in ["review_comment_title", "review_comment_message"]:
         df[col] = df[col].str.strip().replace("", pd.NA)
     return df.drop_duplicates(subset=["review_id", "order_id"])
 
 
-# Ordem de carga = ordem das ligacoes (pais antes dos filhos). Preciso respeitar
-# essa ordem porque as tabelas tem chave estrangeira entre si - se eu tentar
-# carregar order_items antes de orders, o banco recusa.
+# ordem de carga = ordem das ligacoes (pais antes dos filhos, por causa das FKs)
 TABLES = [
     ("geolocation", "olist_geolocation_dataset.csv", clean_geolocation),
     ("customers", "olist_customers_dataset.csv", clean_customers),
@@ -195,18 +173,13 @@ TABLES = [
 ]
 
 
-# ---------------------------------------------------------------------------
-# Carga no banco - aqui que a transacao unica e a idempotencia acontecem
-# ---------------------------------------------------------------------------
 def database_url() -> str:
     url = os.getenv("DATABASE_URL", "postgresql://analytics:analytics@localhost:5432/analytics")
     return url.replace("postgresql+psycopg://", "postgresql://")
 
 
 def copy_dataframe(cur: psycopg.Cursor, table: str, df: pd.DataFrame) -> None:
-    """Grava o DataFrame com COPY, que e muito mais rapido que INSERT linha a
-    linha - e por causa disso que a carga das 569.703 linhas leva menos de
-    1 minuto, mesmo rodando dentro de uma transacao unica."""
+    """Grava o DataFrame com COPY, bem mais rapido que INSERT linha a linha."""
     buffer = io.StringIO()
     df.to_csv(buffer, index=False, header=False, date_format="%Y-%m-%d %H:%M:%S")
     columns = ", ".join(df.columns)
@@ -228,7 +201,6 @@ def main() -> None:
     if args.dry_run:
         print("\n--dry-run: nada foi gravado no banco")
     else:
-        # um unico "with": commit no final, rollback automatico se der erro
         with psycopg.connect(database_url()) as conn, conn.cursor() as cur:
             cur.execute("TRUNCATE " + ", ".join(f"dw.{t}" for t, _, _ in TABLES))
             for table, _, _ in TABLES:

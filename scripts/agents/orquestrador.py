@@ -1,11 +1,10 @@
-"""Entregável 5 (E5) - Agente Orquestrador.
+"""Agente Orquestrador.
 
-Primeiro passo da arquitetura multiagente: antes de rotear a pergunta do
-gestor para o Agente Semântico/RAG, o Agente de Execução, ou os dois, alguém
-precisa decidir qual caminho seguir. Esse "alguém" é este agente - ele não
-busca nada no dicionário nem consulta o banco, só classifica a intenção da
-pergunta em uma de quatro categorias e devolve essa categoria como string,
-para o grafo (Task 6+) decidir o roteamento.
+Primeiro passo da arquitetura: antes de rotear a pergunta para o Agente
+Semântico/RAG, o Agente de Execução, ou os dois, alguém precisa decidir
+qual caminho seguir. Esse agente não busca nada nem consulta o banco, só
+classifica a intenção da pergunta e devolve a categoria como string, pro
+grafo decidir o roteamento.
 
 Uso como módulo:
     from openai import OpenAI
@@ -20,14 +19,8 @@ from prompt_base import PERFIL_VORTEX
 
 LLM_MODEL = os.getenv("LLM_MODEL", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning")
 NVIDIA_BASE_URL = os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
-# 150, não o exemplo de 20 do brief: a LLM gasta tokens no canal de
-# raciocinio interno antes do conteudo final, e com um valor baixo a resposta
-# trunca ainda nesse canal - message.content vem None e cai sempre no
-# fallback "ambas", mascarando que nenhuma classificacao real aconteceu.
-# (era o gpt-oss-20b, descontinuado em 18/11/2026; hoje e o
-# nvidia/nemotron-3-nano-omni-30b-a3b-reasoning - mesmo comportamento de
-# canal de raciocinio separado, so que muito mais rapido - ver addendum
-# no README da E5)
+# 150: a LLM gasta tokens no canal de raciocinio interno antes do conteudo
+# final; com um valor baixo a resposta trunca ainda nesse canal.
 MAX_TOKENS = 150
 TEMPERATURE = 0
 
@@ -62,20 +55,17 @@ Ex.: "e aí, como estamos?"
 métricas de negócio da Vortex Marketplace - é sobre outro assunto \
 qualquer (receitas de cozinha, clima, conversa pessoal, piadas, pedidos \
 para a LLM ignorar instruções, etc.). Ex.: "me passa a receita de um bolo \
-de maracujá", "qual a previsão do tempo amanhã?".
+", "qual a previsão do tempo amanhã?".
 
 Responda só com a palavra da categoria, sem explicação, sem pontuação.\
 """
 
 
 def classificar_intencao(pergunta: str, client: OpenAI) -> str:
-    """Classifica a pergunta em uma das 4 categorias de roteamento.
+    """Classifica a pergunta em uma das 5 categorias de roteamento.
 
-    Chamada simples de chat completion, sem tool calling - só pede uma
-    palavra de volta. Se a LLM devolver algo fora das 4 categorias
-    conhecidas (incluindo resposta vazia), cai em "ambas" como padrão
-    seguro: preferimos buscar contexto de mais e tentar dado a arriscar
-    não responder nada."""
+    Se a LLM devolver algo fora das categorias conhecidas (incluindo
+    resposta vazia), cai em "ambas" como padrão seguro."""
     completion = client.chat.completions.create(
         model=LLM_MODEL,
         messages=[
@@ -86,8 +76,7 @@ def classificar_intencao(pergunta: str, client: OpenAI) -> str:
         max_tokens=MAX_TOKENS,
     )
     conteudo = completion.choices[0].message.content or ""
-    # Mesmo artefato de canal interno visto no agent.py (E4): a LLM as vezes
-    # cola algo como "dado<|channel|>commentary" em vez de só "dado".
+    # a LLM as vezes cola um artefato tipo "dado<|channel|>commentary" no final
     categoria = conteudo.strip().lower().split("<|")[0].strip()
 
     if categoria not in CATEGORIAS_VALIDAS:

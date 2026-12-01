@@ -1,23 +1,9 @@
-"""Entregável 4.4 (E4) - Bateria de testes do agente isolado.
+"""Bateria de testes do agente isolado (legado/agent.py).
 
-Diferente da bateria da E3 (3.5), aqui não basta avaliar se a resposta
-final ficou boa - preciso confirmar se o agente DECIDIU certo: chamou a
-ferramenta certa (ou nenhuma), na situação certa. É essa decisão que prova
-que construímos um agente de verdade, e não só um pipeline mais chamativo.
-
-7 cenários, escolhidos para cobrir toda a matriz de decisão discutida
-antes de codar:
-  - definição pura (só dicionário)
-  - número real (dicionário + banco)
-  - métrica indisponível (só dicionário, recusa calcular)
-  - segurança (nenhuma escrita, nem tentativa)
-  - pergunta ambígua (ver como o agente lida com uma pergunta vaga)
-  - comparação (dicionário + banco, pode exigir 2 chamadas)
-  - descrição de tabela (só dicionário, sem precisar do banco)
-
-LATÊNCIA: cada cenário pode levar de 2 a 5 rodadas (~150s cada), então a
-bateria toda pode levar bem mais que a da E3. Roda em segundo plano,
-salvando cada resultado assim que fica pronto.
+Confere se o agente DECIDIU certo: chamou a ferramenta certa (ou
+nenhuma), na situação certa. 7 cenários: definição pura, número real,
+métrica indisponível, segurança, pergunta ambígua, comparação, descrição
+de tabela. Salva cada resultado assim que fica pronto.
 
 Uso (dentro do container):
     docker compose exec app python scripts/testes_manuais/run_agent_tests.py

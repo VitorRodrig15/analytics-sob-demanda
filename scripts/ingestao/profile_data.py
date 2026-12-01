@@ -1,18 +1,9 @@
-"""Entregável 2.2 (E2) - Análise de qualidade dos dados brutos do Olist (passo A1).
+"""Análise de qualidade dos dados brutos do Olist.
 
-Este é o primeiro script que escrevi na E2, e de propósito: antes de limpar
-qualquer coisa, eu precisava entender o que realmente tinha em mãos. Ele lê
-os 9 CSVs de data/raw/olist e gera um relatório de qualidade em
-docs/a1_perfil_dados.md, cobrindo volume, tipos de coluna, percentual de
-nulos, linhas duplicadas, se as chaves são realmente únicas, se as ligações
-entre as tabelas batem (integridade referencial) e o período coberto pelas
-datas.
-
-Foi esse relatório que revelou os problemas reais do dataset - como a
-geolocalização com centenas de milhares de linhas repetidas, os 814
-`review_id` duplicados e o fato de que os dados confiáveis vão só até
-agosto de 2018. Cada regra de limpeza que apliquei depois no load_dw.py
-(entregável 2.2, passo A3) nasceu de um número que apareceu aqui.
+Lê os 9 CSVs de data/raw/olist e gera um relatório de qualidade em
+docs/a1_perfil_dados.md: volume, tipos de coluna, percentual de nulos,
+duplicatas, integridade referencial e período coberto pelas datas. As
+regras de limpeza aplicadas depois em load_dw.py vêm do que aparece aqui.
 
 Uso (dentro do container):  docker compose exec app python scripts/ingestao/profile_data.py
 """
@@ -24,9 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RAW_DIR = ROOT / "data" / "raw" / "olist"
 REPORT = ROOT / "docs" / "a1_perfil_dados.md"
 
-# Mapa das 9 tabelas do Olist: nome curto que uso no resto do script -> (arquivo no
-# CSV, coluna(s) que deveriam ser a chave primaria). geolocation nao tem chave
-# primaria de verdade no arquivo bruto, por isso fica com None aqui.
+# nome curto -> (arquivo CSV, coluna(s) de chave primaria); geolocation nao tem PK no bruto
 TABLES = {
     "customers": ("olist_customers_dataset.csv", ["customer_id"]),
     "geolocation": ("olist_geolocation_dataset.csv", None),
@@ -39,9 +28,7 @@ TABLES = {
     "category_translation": ("product_category_name_translation.csv", ["product_category_name"]),
 }
 
-# Colunas de data de cada tabela, convertidas para datetime so para medir o
-# periodo coberto (foi assim que descobri que os dados confiaveis terminam
-# em agosto de 2018, e nao em outubro como o CSV sugere a primeira vista).
+# colunas de data de cada tabela, so para medir o periodo coberto
 DATE_COLUMNS = {
     "orders": [
         "order_purchase_timestamp", "order_approved_at", "order_delivered_carrier_date",
@@ -51,10 +38,7 @@ DATE_COLUMNS = {
     "order_reviews": ["review_creation_date", "review_answer_timestamp"],
 }
 
-# As ligacoes que testo (tabela filha, coluna) -> (tabela pai, coluna): confiro
-# se todo valor da coluna filha realmente existe na tabela pai. Foi essa
-# checagem que me deu confianca de que o Olist tem boa integridade - as
-# tabelas principais bateram 100%, so geolocation e categoria tiveram furos.
+# (tabela filha, coluna) -> (tabela pai, coluna): confere se todo valor da filha existe na pai
 FOREIGN_KEYS = [
     (("orders", "customer_id"), ("customers", "customer_id")),
     (("order_items", "order_id"), ("orders", "order_id")),

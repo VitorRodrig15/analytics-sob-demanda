@@ -1,21 +1,9 @@
-"""Entregável 3.1 (E3) - Módulo de Recuperação (Retrieval) + CLI de busca.
+"""Módulo de recuperação (retrieval) + CLI de busca.
 
-Essa busca por similaridade eu já tinha esboçado lá na validação da E2 (o
-D2), mas só funcionava como um script que eu rodava na mão e lia o
-resultado no terminal. Nesta entrega arrumei isso direito: separei a lógica
-numa função de verdade, retrieve(), que é o módulo de recuperação
-propriamente dito pedido pelo entregável. Dada uma pergunta em linguagem
-natural, ela devolve os K chunks mais relevantes de rag.documents, cada um
-com o score de similaridade de cosseno.
-
-A diferença que mais importa aqui: antes eu só conseguia ver o resultado na
-tela; agora retrieve() pode ser importada por outro código. É exatamente
-isso que o pipeline RAG inteiro (3.3) precisou - ele chama essa função por
-dentro, sem passar pelo terminal.
-
-O resto do arquivo continua sendo o CLI de antes, só que agora chamando
-retrieve() por baixo - útil para testar uma busca na mão, sem rodar o
-pipeline inteiro (e sem esperar a LLM, que é lenta).
+Dada uma pergunta em linguagem natural, retrieve() devolve os K chunks
+mais relevantes de rag.documents, cada um com o score de similaridade de
+cosseno. O resto do arquivo é um CLI pra testar uma busca na mão, sem
+rodar o pipeline inteiro nem esperar a LLM.
 
 Uso como módulo (de outro script em scripts/):
     from search import retrieve
@@ -68,12 +56,11 @@ def to_pgvector(values: list[float]) -> str:
 
 
 def retrieve(pergunta: str, k: int = 3, tipo: str | None = None) -> list[RetrievedChunk]:
-    """O coracao do entregavel 3.1: busca os k chunks mais parecidos com a
-    pergunta em rag.documents, por similaridade de cosseno.
+    """Busca os k chunks mais parecidos com a pergunta em rag.documents, por
+    similaridade de cosseno.
 
     tipo filtra por doc_type (metric, business_rule, table_schema, sql_example);
-    None busca em todos os tipos. Conexao somente leitura, fecha sozinha ao sair -
-    nada aqui pode alterar dado nenhum no banco.
+    None busca em todos os tipos. Conexao somente leitura.
     """
     embedder = NVIDIAEmbeddings(model=EMBEDDING_MODEL, api_key=os.environ["NVIDIA_API_KEY"],
                                 dimensions=EMBEDDING_DIM, truncate="END")
