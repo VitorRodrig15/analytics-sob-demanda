@@ -24,7 +24,7 @@ from pathlib import Path
 import psycopg
 from langchain_nvidia_ai_endpoints import NVIDIAEmbeddings
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 CHUNKS = ROOT / "data" / "processed" / "chunks.jsonl"
 SCHEMA_SQL = ROOT / "sql" / "rag_schema.sql"
 

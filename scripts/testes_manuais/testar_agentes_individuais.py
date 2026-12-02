@@ -21,7 +21,7 @@ from orquestrador import LLM_MODEL, NVIDIA_BASE_URL, classificar_intencao
 from semantico_rag import buscar_contexto
 from state import AgentContext
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "docs" / "e5_testes_agentes_individuais.md"
 
 

@@ -115,7 +115,21 @@ path = kagglehub.dataset_download("olistbr/brazilian-ecommerce")
 
 Copie os CSVs extraídos para `data/raw/olist/`.
 
-**4. Rodar o pipeline completo**, na ordem (detalhes de cada passo nos READMEs
+**4. Criar o schema `dw` e a role de leitura dos agentes** (o `rag_schema.sql`
+é aplicado sozinho pelo `embed_chunks.py` no passo seguinte, mas o `dw` e a
+role não):
+
+```bash
+docker compose exec app python -c "
+import os, psycopg
+url = os.environ['DATABASE_URL'].replace('+psycopg', '')
+with psycopg.connect(url) as conn, conn.cursor() as cur:
+    cur.execute(open('sql/dw_schema.sql').read())
+    cur.execute(open('sql/agent_readonly_role.sql').read())
+"
+```
+
+**5. Rodar o pipeline completo**, na ordem (detalhes de cada passo nos READMEs
 de cada entrega):
 
 ```bash

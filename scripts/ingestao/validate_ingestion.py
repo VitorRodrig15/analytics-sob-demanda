@@ -21,7 +21,7 @@ import pandas as pd
 import psycopg
 from langchain_nvidia_ai_endpoints import NVIDIAEmbeddings
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 RAW_DIR = ROOT / "data" / "raw" / "olist"
 CHUNKS = ROOT / "data" / "processed" / "chunks.jsonl"
 REPORT = ROOT / "docs" / "d1_validacao_ingestao.md"

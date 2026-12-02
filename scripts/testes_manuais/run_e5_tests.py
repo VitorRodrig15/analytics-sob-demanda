@@ -19,7 +19,7 @@ from pathlib import Path
 
 from grafo import run_grafo
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "docs" / "e5_testes_integracao.jsonl"
 
 # (id, categoria, pergunta, o que o cenario tenta provar)

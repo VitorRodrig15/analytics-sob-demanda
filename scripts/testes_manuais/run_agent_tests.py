@@ -15,7 +15,7 @@ from pathlib import Path
 
 from agent import run_agent
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "docs" / "e4_testes_agente.jsonl"
 
 # (pergunta, categoria, ferramentas esperadas - usado so pra organizar a

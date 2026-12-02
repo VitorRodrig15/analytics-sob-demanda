@@ -16,7 +16,7 @@ from pathlib import Path
 
 from rag_pipeline import ask
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "docs" / "e3_testes_qualitativos.jsonl"
 
 # (pergunta, intencao/categoria - so para organizar o relatorio depois)

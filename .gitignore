@@ -1,8 +1,13 @@
 # Segredos (chave da NVIDIA)
 .env
 
-# Dados brutos e gerados (o Kaggle nao permite redistribuir o dataset)
-data/raw/
+# Dados brutos e gerados (o Kaggle nao permite redistribuir o dataset).
+# A pasta data/raw/olist/ fica versionada (so com o .gitkeep) pra quem
+# clonar o repo nao precisar criar a pasta na mao antes do passo 3 do README.
+data/raw/*
+!data/raw/olist/
+data/raw/olist/*
+!data/raw/olist/.gitkeep
 data/processed/
 
 # Python
