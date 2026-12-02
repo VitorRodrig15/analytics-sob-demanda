@@ -80,13 +80,13 @@ def agent_database_url() -> str:
     return urlunsplit((parts.scheme, netloc, parts.path, "", ""))
 
 
-def tool_busca_vetorial(pergunta: str, k: int = 3) -> str:
+def tool_busca_vetorial(pergunta: str, k: int = 3, excluir_tipo: str | None = None) -> str:
     # a API da NVIDIA as vezes devolve um 500 passageiro; 1 retentativa resolve
     try:
-        chunks = retrieve(pergunta, k=k)
+        chunks = retrieve(pergunta, k=k, excluir_tipo=excluir_tipo)
     except Exception:
         time.sleep(2)
-        chunks = retrieve(pergunta, k=k)
+        chunks = retrieve(pergunta, k=k, excluir_tipo=excluir_tipo)
     return json.dumps(
         [{"fonte": c.title, "tipo": c.doc_type, "similaridade": round(c.similarity, 3),
           "conteudo": c.content} for c in chunks],

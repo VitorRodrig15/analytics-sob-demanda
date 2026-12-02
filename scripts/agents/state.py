@@ -15,6 +15,8 @@ class AgentContext:
     erro_execucao: str | None = None
     resposta_final: str = ""
     tentativas: int = 0
+    periodo: dict | None = None  # skill de período (skills/periodo)
+    recorte: dict | None = None  # skill total vs grupo (skills/recorte)
     historico: list[str] = field(default_factory=list)
 
     def registrar(self, evento: str) -> None:

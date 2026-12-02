@@ -37,6 +37,8 @@ from grafo_routing import (
 )
 from orquestrador import classificar_intencao
 from semantico_rag import buscar_contexto
+from skills.periodo import resolver_periodo
+from skills.recorte import resolver_recorte
 from state import AgentContext
 from validador import validar_sql
 
@@ -55,7 +57,10 @@ def no_orquestrador(ctx: AgentContext, client: OpenAI) -> AgentContext:
 
 
 def no_semantico_rag(ctx: AgentContext) -> AgentContext:
-    ctx.contexto_rag = buscar_contexto(ctx.pergunta)
+    # exemplos de SQL so ajudam a escrever consulta; numa definicao eles
+    # contaminam a resposta (ex.: "ticket medio" virava "por forma de pagamento")
+    excluir_tipo = "sql_example" if ctx.intencao == "definicao" else None
+    ctx.contexto_rag = buscar_contexto(ctx.pergunta, excluir_tipo=excluir_tipo)
     ctx.registrar(
         f"semantico_rag: buscou {len(ctx.contexto_rag)} trecho(s) de contexto"
     )
@@ -71,13 +76,31 @@ def no_gerador_sql(ctx: AgentContext, client: OpenAI) -> AgentContext:
     ctx.motivo_rejeicao = None
     ctx.erro_execucao = None
 
-    ctx.sql_gerado = gerar_sql(ctx.pergunta, ctx.contexto_rag, erro_anterior, client)
+    # skill de periodo: datas decididas por codigo, nao pela LLM
+    if ctx.periodo is None:
+        ctx.periodo = resolver_periodo(ctx.pergunta)
+        if ctx.periodo:
+            ctx.registrar(
+                f"skill periodo: {ctx.periodo['inicio']} a {ctx.periodo['fim_inclusivo']} ({ctx.periodo['origem']})"
+            )
+
+    # skill total vs grupo: o agrupamento vem da pergunta, nao do exemplo
+    if ctx.recorte is None:
+        ctx.recorte = resolver_recorte(ctx.pergunta)
+        if ctx.recorte:
+            detalhe = ", ".join(ctx.recorte["dimensoes"]) or "uma linha"
+            ctx.registrar(f"skill recorte: {ctx.recorte['tipo']} ({detalhe})")
+
+    ctx.sql_gerado = gerar_sql(
+        ctx.pergunta, ctx.contexto_rag, erro_anterior, client,
+        periodo=ctx.periodo, recorte=ctx.recorte,
+    )
     ctx.registrar(f"gerador_sql: gerou SQL (tentativa {ctx.tentativas + 1})")
     return ctx
 
 
 def no_validador(ctx: AgentContext) -> AgentContext:
-    resultado = validar_sql(ctx.sql_gerado or "")
+    resultado = validar_sql(ctx.sql_gerado or "", periodo=ctx.periodo)
     ctx.validacao_ok = resultado.ok
     if resultado.ok:
         ctx.registrar("validador: SQL aprovado")

@@ -123,3 +123,35 @@ def test_rejeita_union_com_tabela_fora_do_schema_dw():
     sql = "SELECT order_id FROM dw.orders UNION SELECT chunk_id FROM rag.chunks"
     r = validar_sql(sql)
     assert r.ok is False
+
+
+# Checagem de periodo (skill de periodo): o Gerador as vezes ignorava a data
+# resolvida e a resposta informava um periodo diferente do consultado.
+PERIODO_2017 = {"inicio": "2017-01-01", "fim": "2018-01-01"}
+SQL_2017 = ("SELECT SUM(oi.price) FROM dw.orders o JOIN dw.order_items oi ON oi.order_id = o.order_id "
+            "WHERE o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2018-01-01'")
+
+
+def test_aceita_sql_com_o_periodo_resolvido():
+    assert validar_sql(SQL_2017, periodo=PERIODO_2017).ok is True
+
+
+def test_rejeita_sql_com_outro_periodo():
+    r = validar_sql(SQL_2017.replace("2017-01-01", "2018-01-01").replace("< '2018-01-01'", "< '2018-09-01'"),
+                    periodo=PERIODO_2017)
+    assert r.ok is False
+    assert "'2017-01-01'" in r.motivo and "'2018-01-01'" in r.motivo
+
+
+def test_rejeita_sql_sem_o_inicio_do_periodo():
+    sql = "SELECT SUM(oi.price) FROM dw.order_items oi JOIN dw.orders o ON o.order_id = oi.order_id WHERE o.order_purchase_timestamp < '2018-01-01'"
+    assert validar_sql(sql, periodo=PERIODO_2017).ok is False
+
+
+def test_sem_periodo_resolvido_nao_confere_datas():
+    assert validar_sql("SELECT COUNT(*) FROM dw.orders WHERE order_purchase_timestamp >= '2010-01-01'").ok is True
+
+
+def test_regra_de_seguranca_vem_antes_do_periodo():
+    r = validar_sql("DELETE FROM dw.orders", periodo=PERIODO_2017)
+    assert r.ok is False and "periodo" not in r.motivo.lower()

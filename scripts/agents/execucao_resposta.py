@@ -22,6 +22,9 @@ Uso como módulo:
     resultado, erro = executar_sql("SELECT COUNT(*) AS total FROM dw.orders")
 """
 import os
+import re
+from datetime import date, datetime
+from decimal import Decimal
 
 import psycopg
 from openai import OpenAI
@@ -34,11 +37,12 @@ MAX_ROWS = 50  # mesmo limite de tool_consulta_banco (scripts/tools/tools.py)
 
 LLM_MODEL = os.getenv("LLM_MODEL", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning")
 NVIDIA_BASE_URL = os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
-# folga pro canal de raciocinio interno + a resposta narrativa não truncar -
-# 500 nao bastava quando resultado_execucao vem com muitas linhas (ate 50,
-# ver MAX_ROWS) pra narrar
-MAX_TOKENS = 1500
+# folga pro canal de raciocinio interno + a resposta narrativa não truncar:
+# um resultado de 5 linhas ja gastou 2605 tokens (com 1500 vinha vazio)
+MAX_TOKENS = 4000
 TEMPERATURE = 0.3
+
+BLOCO_SQL = re.compile(r"```sql\n.*?```", re.DOTALL)
 
 RESPOSTA_SYSTEM_PROMPT = f"""\
 ## Perfil
@@ -61,7 +65,11 @@ fórmula, regra de negócio), cite a fonte pelo nome.
 diga claramente que não foram encontrados resultados - nunca invente um \
 número ou afirme que algo não existe além do que o resultado mostra.
 4. Nunca invente um número, uma fórmula ou um fato que não esteja no \
-material recebido.\
+material recebido.
+5. Nunca some, divida nem recalcule valores: apresente os números do \
+resultado como vieram. Se eles vierem separados (por região, por mês etc.) e \
+a pergunta pedir um total que não está no resultado, mostre os valores \
+separados e avise que o total não foi consultado.\
 """
 
 
@@ -89,6 +97,35 @@ def executar_sql(sql: str) -> tuple[dict | None, str | None]:
     return resultado, None
 
 
+def _milhar_br(texto: str) -> str:
+    """'4,786,465.60' (formato do Python) vira '4.786.465,60'."""
+    return texto.replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def formatar_valor(valor) -> str:
+    """Formata um valor do banco no padrão brasileiro antes de ele chegar à
+    LLM. Ela copiava número cru com erro (trocou dígitos de 4.786.465,60) e
+    às vezes não arredondava (4.1415201792019439)."""
+    if valor is None:
+        return "sem valor"
+    if isinstance(valor, bool) or isinstance(valor, str):
+        return str(valor)
+    if isinstance(valor, datetime):
+        return valor.isoformat(sep=" ")
+    if isinstance(valor, date):
+        return valor.isoformat()
+    if isinstance(valor, int):
+        # separador de milhar só a partir de 10.000: ano (2017) e mês ficam
+        # como estão
+        return _milhar_br(f"{valor:,}") if abs(valor) >= 10_000 else str(valor)
+    if isinstance(valor, (float, Decimal)):
+        numero = float(valor)
+        if numero != 0 and abs(numero) < 0.01:
+            return f"{numero:.4f}".replace(".", ",")
+        return _milhar_br(f"{numero:,.2f}")
+    return str(valor)
+
+
 def _formatar_contexto_rag(contexto_rag: list[dict]) -> str:
     if not contexto_rag:
         return "(nenhum contexto do dicionário semântico foi encontrado)"
@@ -100,10 +137,23 @@ def _formatar_contexto_rag(contexto_rag: list[dict]) -> str:
     return "\n".join(blocos)
 
 
+def _contexto_sem_sql(contexto_rag: list[dict]) -> list[dict]:
+    """Tira todo SQL de referência: só o Gerador precisa dele. Aqui a LLM
+    confundia esse SQL (outro recorte, outras datas) com a consulta que rodou
+    de verdade e negava um resultado que estava certo."""
+    return [
+        {**c, "conteudo": BLOCO_SQL.sub("", c.get("conteudo", "")).strip()}
+        for c in contexto_rag
+        if c.get("tipo") != "sql_example"
+    ]
+
+
 def _montar_user_content(ctx: AgentContext) -> str:
     """Monta a mensagem de usuário pra LLM, ramificando por ctx.intencao /
     ctx.resultado_execucao / ctx.tentativas - sem nenhuma chamada de LLM."""
     partes = [f"Pergunta original do gestor: {ctx.pergunta}"]
+
+    contexto = _contexto_sem_sql(ctx.contexto_rag)
 
     if ctx.intencao == "fora_de_escopo":
         partes.append(
@@ -145,15 +195,26 @@ def _montar_user_content(ctx: AgentContext) -> str:
             "ao gestor, em português, que não foi possível responder com "
             "dado real agora, sem inventar um número."
         )
-        if ctx.contexto_rag:
+        if contexto:
             partes.append(
                 "Contexto do dicionário semântico disponível (pode usar "
                 "para ao menos explicar o conceito, citando a fonte):\n"
-                + _formatar_contexto_rag(ctx.contexto_rag)
+                + _formatar_contexto_rag(contexto)
             )
         return "\n\n".join(partes)
 
     if ctx.resultado_execucao is not None:
+        if ctx.periodo:
+            periodo = (
+                f"Período considerado na consulta: {ctx.periodo['descricao']}, de "
+                f"{ctx.periodo['inicio']} a {ctx.periodo['fim_inclusivo']}. Informe esse "
+                "período ao gestor."
+            )
+            if ctx.periodo["origem"] == "padrao":
+                periodo += " A pergunta não citou período: diga que foi usado o período padrão."
+            if ctx.periodo["aviso"]:
+                periodo += f" Avise também: {ctx.periodo['aviso']}."
+            partes.append(periodo)
         linhas = ctx.resultado_execucao.get("linhas", [])
         if not linhas:
             partes.append(
@@ -164,16 +225,22 @@ def _montar_user_content(ctx: AgentContext) -> str:
                 "resultado para mostrar."
             )
         else:
+            formatadas = [
+                {coluna: formatar_valor(valor) for coluna, valor in linha.items()}
+                for linha in linhas
+            ]
             partes.append(
-                "Resultado real da consulta ao banco (colunas e linhas):\n"
+                "Resultado real da consulta ao banco (colunas e linhas). Os "
+                "números já estão no formato brasileiro: copie-os exatamente "
+                "como estão.\n"
                 f"colunas: {ctx.resultado_execucao.get('colunas')}\n"
-                f"linhas: {linhas}"
+                f"linhas: {formatadas}"
             )
-        if ctx.contexto_rag:
+        if contexto:
             partes.append(
                 "Contexto do dicionário semântico usado para a fórmula/"
                 "regra de negócio (cite a fonte):\n"
-                + _formatar_contexto_rag(ctx.contexto_rag)
+                + _formatar_contexto_rag(contexto)
             )
         return "\n\n".join(partes)
 
@@ -182,7 +249,7 @@ def _montar_user_content(ctx: AgentContext) -> str:
         "Responda só com a definição/explicação do conceito, a partir do "
         "contexto do dicionário semântico abaixo - cite a fonte. Não há "
         "dado real do banco para esta resposta.\n"
-        + _formatar_contexto_rag(ctx.contexto_rag)
+        + _formatar_contexto_rag(contexto)
     )
     return "\n\n".join(partes)
 

@@ -9,7 +9,9 @@ Regras, nessa ordem:
 2. só leitura - nada de INSERT/UPDATE/DELETE/MERGE/CREATE/DROP, nem
    escondido numa CTE, nem SELECT ... INTO;
 3. toda tabela referenciada está no schema dw, e precisa haver pelo menos
-   uma - sem isso a resposta não é um dado real do banco.
+   uma - sem isso a resposta não é um dado real do banco;
+4. se a skill de período resolveu as datas, o SQL usa exatamente essas
+   datas - sem isso a resposta informaria um período diferente do consultado.
 """
 
 from dataclasses import dataclass
@@ -24,7 +26,7 @@ class ValidacaoResultado:
     motivo: str | None = None
 
 
-def validar_sql(sql: str) -> ValidacaoResultado:
+def validar_sql(sql: str, periodo: dict | None = None) -> ValidacaoResultado:
     try:
         statements = sqlglot.parse(sql, read="postgres")
     except sqlglot.errors.ParseError as e:
@@ -98,5 +100,19 @@ def validar_sql(sql: str) -> ValidacaoResultado:
             ok=False,
             motivo="Consulta nao referencia nenhuma tabela do schema 'dw'",
         )
+
+    if periodo is not None:
+        # olha os literais de texto da arvore, nao o texto cru: uma data
+        # escrita so num comentario nao conta
+        literais = {lit.this for lit in statement.find_all(exp.Literal) if lit.is_string}
+        if not {periodo["inicio"], periodo["fim"]} <= literais:
+            return ValidacaoResultado(
+                ok=False,
+                motivo=(
+                    "Periodo diferente do resolvido pela skill de periodo: use "
+                    f"o.order_purchase_timestamp >= '{periodo['inicio']}' AND "
+                    f"o.order_purchase_timestamp < '{periodo['fim']}'"
+                ),
+            )
 
     return ValidacaoResultado(ok=True)

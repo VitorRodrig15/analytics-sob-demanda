@@ -18,3 +18,9 @@ __pycache__/
 # Chainlit (E6) - traducoes padrao geradas automaticamente no primeiro run,
 # nao e algo que editamos; .chainlit/config.toml continua versionado.
 .chainlit/translations/
+
+# Apresentacoes e material de estudo pessoal - nao sao parte do projeto
+# funcional, ficam so localmente
+docs/apresentacoes/
+docs/estudo/
+docs/avaliacao/execucoes/

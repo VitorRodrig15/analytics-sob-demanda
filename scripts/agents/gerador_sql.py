@@ -15,6 +15,7 @@ import os
 from openai import OpenAI
 
 from prompt_base import DATA_REFERENCIA, PERFIL_VORTEX
+from skills import instrucao
 
 LLM_MODEL = os.getenv("LLM_MODEL", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning")
 NVIDIA_BASE_URL = os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
@@ -76,6 +77,8 @@ def gerar_sql(
     contexto_rag: list[dict],
     erro_anterior: str | None,
     client: OpenAI,
+    periodo: dict | None = None,
+    recorte: dict | None = None,
 ) -> str:
     """Gera a consulta SQL a partir da pergunta e do contexto já buscado.
     Não executa nem valida - só escreve a string, limpa de markdown se vier."""
@@ -83,6 +86,12 @@ def gerar_sql(
         f"Pergunta do gestor: {pergunta}\n\n"
         f"Contexto do dicionário semântico:\n{_formatar_contexto(contexto_rag)}"
     )
+    if periodo is not None:
+        user_content += "\n\n" + instrucao("periodo", **periodo)
+    if recorte is not None:
+        user_content += "\n\n" + instrucao(
+            "recorte", variante=recorte["tipo"], lista=", ".join(recorte["dimensoes"])
+        )
     if erro_anterior is not None:
         user_content += f"\n\nA tentativa anterior falhou por: {erro_anterior}. Corrija."
 

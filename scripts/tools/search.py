@@ -30,7 +30,8 @@ DOC_TYPES = ["metric", "business_rule", "table_schema", "sql_example"]
 SEARCH_SQL = """
     SELECT id, doc_type, title, content, 1 - (embedding <=> %(q)s::vector) AS similaridade
     FROM rag.documents
-    WHERE %(tipo)s::text IS NULL OR doc_type = %(tipo)s
+    WHERE (%(tipo)s::text IS NULL OR doc_type = %(tipo)s)
+      AND (%(excluir_tipo)s::text IS NULL OR doc_type <> %(excluir_tipo)s)
     ORDER BY embedding <=> %(q)s::vector
     LIMIT %(k)s
 """
@@ -55,12 +56,14 @@ def to_pgvector(values: list[float]) -> str:
     return "[" + ",".join(f"{v:.7f}" for v in values) + "]"
 
 
-def retrieve(pergunta: str, k: int = 3, tipo: str | None = None) -> list[RetrievedChunk]:
+def retrieve(pergunta: str, k: int = 3, tipo: str | None = None,
+             excluir_tipo: str | None = None) -> list[RetrievedChunk]:
     """Busca os k chunks mais parecidos com a pergunta em rag.documents, por
     similaridade de cosseno.
 
     tipo filtra por doc_type (metric, business_rule, table_schema, sql_example);
-    None busca em todos os tipos. Conexao somente leitura.
+    None busca em todos os tipos. excluir_tipo tira um doc_type da busca.
+    Conexao somente leitura.
     """
     embedder = NVIDIAEmbeddings(model=EMBEDDING_MODEL, api_key=os.environ["NVIDIA_API_KEY"],
                                 dimensions=EMBEDDING_DIM, truncate="END")
@@ -68,7 +71,8 @@ def retrieve(pergunta: str, k: int = 3, tipo: str | None = None) -> list[Retriev
 
     with psycopg.connect(database_url()) as conn:
         conn.read_only = True
-        rows = conn.execute(SEARCH_SQL, {"q": vector, "tipo": tipo, "k": k}).fetchall()
+        rows = conn.execute(SEARCH_SQL, {"q": vector, "tipo": tipo, "excluir_tipo": excluir_tipo,
+                                         "k": k}).fetchall()
 
     return [RetrievedChunk(id=r[0], doc_type=r[1], title=r[2], content=r[3], similarity=r[4])
             for r in rows]
