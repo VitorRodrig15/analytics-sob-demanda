@@ -4,7 +4,14 @@ Sistema multi-agente de analytics conversacional com RAG, desenvolvido para o
 **Plano de Treinamento Técnico Corporativo** da DELL ("Designing Multi-Agent
 Systems", de Victor Dibia). Projeto: **Analytics sob Demanda (Business Data Q&A)**.
 
-**Início:** 22/10/2026 · **Status:** em desenvolvimento
+**Início:** 22/10/2026 · **Status:** E1 a E7 concluídas; apresentação final em 08/12
+
+## Demonstração
+
+Pergunta feita no chat (Chainlit), respondida pelo grafo multi-agente com as
+fontes do dicionário semântico usadas na resposta:
+
+![Demonstração do sistema multi-agente respondendo no chat](docs/assets/demo_multiagente.gif)
 
 ## O problema de negócio
 
@@ -27,12 +34,56 @@ sem escrever SQL.
 | **Orquestrador** | Recebe a pergunta, identifica a intenção e coordena o fluxo |
 | **Semântico / RAG** | Busca no banco vetorial as definições oficiais de métricas, tabelas e exemplos de SQL |
 | **Gerador de SQL** | Traduz a intenção + contexto do RAG em uma query SQL segura |
-| **Validador e Segurança** | Garante que a query é somente leitura, sem riscos de injeção |
-| **Execução e Resposta** | Roda a query, formata a visualização e escreve a narrativa |
+| **Validador e Segurança** | Garante que a query é somente leitura, usa só as tabelas de negócio, as datas e os filtros que a pergunta pediu |
+| **Execução e Resposta** | Roda a query com um usuário só de leitura, formata os números e escreve a resposta |
 
 O fluxo é um **workflow condicional com loop de correção**: se o SQL falhar na
-validação ou na execução, o erro volta para o Gerador de SQL corrigir, em vez
-de o sistema simplesmente falhar.
+validação ou na execução, o erro volta para o Gerador de SQL corrigir (até 3
+tentativas), em vez de o sistema simplesmente falhar.
+
+## Skills: regras fixas tiradas da LLM
+
+Cada skill é uma pasta em `scripts/agents/skills/<nome>/` com um `SKILL.md`
+(por que existe, regras e a instrução enviada ao agente) e o código que aplica
+a regra sem chamar a LLM. Cada uma nasceu de um erro visto na avaliação com a
+LLM real.
+
+| Skill | Onde atua | O problema que resolve |
+|---|---|---|
+| `periodo` | Gerador de SQL | A mesma pergunta dava valores diferentes porque a LLM escolhia as datas; agora o código fixa as datas (sem período citado: jan/2017 a ago/2018) |
+| `recorte` | Gerador de SQL | Pedido de valor total voltava agrupado; o código decide entre total e "por grupo" |
+| `consulta_pronta` | Gerador de SQL | Pergunta simples sobre uma métrica do dicionário usa o SQL já validado, sem LLM |
+| `campo_existe` | Semântico / RAG | Dado que a base não tem (CNPJ, CPF, telefone...) era "inventado"; agora a resposta avisa e sugere o que existe |
+| `metrica_indisponivel` | Semântico / RAG | Margem, lucro, CMV e ROI precisam de custo, que a base não tem; responde sem tentar SQL |
+| checagem de período | Validador | Reprova o SQL que não usa as datas resolvidas pela skill `periodo` |
+| `filtros` | Validador | Reprova filtro que a pergunta não pediu (ex.: região copiada de outro exemplo) |
+| formatação | Resposta | Números chegam à LLM já no padrão brasileiro (R$, milhar, 2 casas) |
+| `conferencia` | Resposta | Todo número do texto precisa estar no resultado do banco; se não estiver, a LLM refaz uma vez |
+| `resposta_simples` | Resposta | Resultado de um valor só vira frase montada pelo código, sem LLM |
+
+## Resultados da avaliação (E7)
+
+A avaliação roda o grafo de verdade (LLM, embeddings e banco) sobre 22
+perguntas com valores conferidos direto no banco
+([`docs/avaliacao/dataset.jsonl`](docs/avaliacao/dataset.jsonl)), 3 vezes cada,
+e confere valor, intenção, texto e estabilidade entre as execuções.
+
+| | Antes das skills | Depois |
+|---|---|---|
+| Respostas corretas | 55 de 66 | **66 de 66** |
+| Tempo médio por pergunta | 16,3s | **6,4s** |
+| Tempo nas perguntas simples | 10,8s | **2,7s** |
+
+Tempo médio por etapa na última rodada: Orquestrador 1,07s · Semântico/RAG
+0,66s · Gerador de SQL 2,90s · Validador 0,01s · Execução e Resposta 2,77s.
+Relatório completo em [`docs/avaliacao/relatorio.md`](docs/avaliacao/relatorio.md).
+Além disso, 243 testes automatizados (pytest, sem chamar a LLM) protegem as
+regras, as rotas e as skills.
+
+**Limites conhecidos:** o dataset de avaliação é pequeno (fecha os erros
+conhecidos, não prova que não haverá novos); não há memória entre perguntas;
+perguntas complexas ainda dependem da LLM (~10s); a primeira chamada de
+embeddings após um tempo parado é mais lenta.
 
 ## Stack técnico
 
@@ -40,9 +91,10 @@ de o sistema simplesmente falhar.
 |---|---|---|
 | Orquestração de agentes | **LangGraph** | Fluxo precisa ser controlado passo a passo, com loop de correção explícito — não autonomia aberta entre agentes |
 | Dados + banco vetorial | **PostgreSQL + pgvector** | Dados de negócio e embeddings no mesmo banco, simplificando a infraestrutura |
-| LLM | **GPT-OSS-20B**, via NVIDIA NIM | Modelo de raciocínio aberto, acessível pela API da NVIDIA |
+| LLM | **nemotron-3-nano** (`nvidia/nemotron-3-nano-omni-30b-a3b-reasoning`), via NVIDIA NIM | Substituiu o GPT-OSS-20B em 18/11, quando ele saiu do ar; respostas passaram de 130–180s para poucos segundos |
 | Embeddings | **NVIDIA NIM** (`nemotron-3.5-embed-1b`, 1024 dim) | O modelo originalmente previsto foi descontinuado em 25/08/2026; este foi escolhido após teste comparativo — ver [E2](docs/entregas/E2/README.md) |
 | API | **FastAPI** | Recebe a pergunta, orquestra os agentes, devolve a resposta |
+| Interface | **Chainlit** | Chat para o gestor; fala com a API por HTTP e mostra as fontes usadas |
 | Ambiente | **Docker** (PostgreSQL + Python) | Ambiente reprodutível, sem instalação manual |
 
 ## Dataset
@@ -70,8 +122,8 @@ gerados, exemplos de execução, prints de resultado).
 | E3 | Pipeline RAG Funcional | 03/11 – 07/11 | ✅ Concluída | [docs/entregas/E3](docs/entregas/E3/README.md) |
 | E4 | Primeiro Agente Funcional | 10/11 – 14/11 | ✅ Concluída | [docs/entregas/E4](docs/entregas/E4/README.md) |
 | E5 | Sistema Multi-Agente Orquestrado | 17/11 – 21/11 | ✅ Concluída | [docs/entregas/E5](docs/entregas/E5/README.md) |
-| E6 | API e Interface do Usuário | 24/11 – 28/11 | 🚧 Em andamento | [docs/entregas/E6](docs/entregas/E6/README.md) |
-| E7 | Testes, Avaliação e Documentação | 01/12 – 05/12 | ⏳ Em breve | — |
+| E6 | API e Interface do Usuário | 24/11 – 28/11 | ✅ Concluída | [docs/entregas/E6](docs/entregas/E6/README.md) |
+| E7 | Testes, Avaliação e Documentação | 01/12 – 05/12 | ✅ Concluída | [docs/avaliacao](docs/avaliacao/relatorio.md) |
 | — | Apresentação Final | 08/12 – 12/12 | ⏳ Em breve | — |
 
 ## Estrutura do repositório
@@ -84,12 +136,16 @@ gerados, exemplos de execução, prints de resultado).
 ├── scripts/                         → pipeline completo (ver subpastas abaixo)
 │   ├── agents/                      → os 5 nós do grafo multiagente (E5): orquestrador, semântico/RAG,
 │   │                                  gerador de SQL, validador, execução e resposta + grafo.py/grafo_routing.py
+│   │   └── skills/                  → as 10 skills (SKILL.md + código de cada regra fixa)
 │   ├── tools/                       → ferramentas usadas pelos agentes (busca vetorial, consulta ao banco)
 │   ├── interface/                   → API REST (FastAPI) e frontend (Chainlit) da E6
 │   ├── ingestao/                    → carga do banco e pipeline de embeddings do RAG (E2/E3)
 │   ├── legado/                      → agente da E4 (tool-calling livre), superado pelo grafo da E5
 │   └── testes_manuais/              → scripts de avaliação que rodam a LLM de verdade (não são pytest)
+├── tests/                           → testes automatizados (pytest), sem chamar a LLM
 ├── docs/                            → relatórios gerados pelos scripts + pasta entregas/ com o histórico semanal
+│   ├── avaliacao/                   → dataset de avaliação e relatório (acertos e tempo por etapa)
+│   └── assets/                      → GIF de demonstração
 └── data/                            → dados brutos e processados (fora do Git, ver .gitignore)
 ```
 
@@ -144,9 +200,25 @@ docker compose exec app python scripts/legado/agent.py "qual foi a receita de 20
 docker compose exec app python scripts/agents/grafo.py "qual foi a receita de 2017?"  # E5 — pergunta ao sistema multi-agente
 ```
 
-> A chamada à LLM (`rag_pipeline.py`) leva entre 130 e 180 segundos por
-> pergunta — é uma limitação do tier gratuito da NVIDIA, documentada em
-> [docs/entregas/E3](docs/entregas/E3/README.md).
+**6. Subir a API e o chat (E6):**
+
+```bash
+docker compose exec app uvicorn api:app --host 0.0.0.0 --port 8000 --app-dir scripts/interface
+docker compose exec -e DATABASE_URL= app chainlit run scripts/interface/chainlit_app.py --host 0.0.0.0 --port 8001
+```
+
+Depois, `http://localhost:8000/docs` (Swagger da API) e `http://localhost:8001` (chat).
+
+**7. Testes e avaliação (E7):**
+
+```bash
+docker compose exec app python -m pytest                                   # 243 testes, sem LLM
+docker compose exec app python scripts/testes_manuais/avaliar_agentes.py   # avaliação com a LLM real (3 execuções por pergunta)
+```
+
+> Com o GPT-OSS-20B, usado até a E3, cada chamada à LLM levava de 130 a 180
+> segundos ([docs/entregas/E3](docs/entregas/E3/README.md)). Com o modelo
+> atual, uma pergunta leva em média 6,4s no grafo completo.
 
 ## Segurança e dados sensíveis
 

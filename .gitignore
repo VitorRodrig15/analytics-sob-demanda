@@ -24,3 +24,6 @@ __pycache__/
 docs/apresentacoes/
 docs/estudo/
 docs/avaliacao/execucoes/
+
+# Chainlit - arquivos temporarios das fontes exibidas no chat
+.files/
