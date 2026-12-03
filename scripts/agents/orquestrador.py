@@ -19,9 +19,11 @@ from prompt_base import PERFIL_VORTEX
 
 LLM_MODEL = os.getenv("LLM_MODEL", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning")
 NVIDIA_BASE_URL = os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
-# 150: a LLM gasta tokens no canal de raciocinio interno antes do conteudo
-# final; com um valor baixo a resposta trunca ainda nesse canal.
-MAX_TOKENS = 150
+# A LLM gasta tokens no canal de raciocinio interno antes do conteudo final;
+# com um valor baixo a resposta trunca ainda nesse canal e cai em "ambas".
+# Medido nas 22 perguntas da avaliacao (03/12): o raciocinio usou de 38 a 143
+# tokens, entao 150 passava sem folga. 600 e so um teto: nao deixa mais lento.
+MAX_TOKENS = 600
 TEMPERATURE = 0
 
 CATEGORIAS_VALIDAS = {

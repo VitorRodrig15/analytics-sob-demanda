@@ -30,6 +30,7 @@ from langgraph.graph import END, StateGraph
 from openai import OpenAI
 
 from execucao_resposta import executar_sql, formatar_valor, material_da_resposta, responder
+from tools import ERRO_CONEXAO
 from gerador_sql import gerar_sql
 from grafo_routing import (
     rotear_apos_execucao,
@@ -150,6 +151,13 @@ def no_execucao_resposta(ctx: AgentContext, client: OpenAI) -> AgentContext:
         and ctx.erro_execucao is None
     ):
         resultado, erro = executar_sql(ctx.sql_gerado or "")
+        if erro == ERRO_CONEXAO:
+            # falha de infraestrutura, nao do SQL: voltar ao Gerador so
+            # gastaria chamadas de LLM sem chance de dar certo
+            ctx.erro_execucao = erro
+            ctx.resposta_final = erro
+            ctx.registrar("execucao_resposta: banco indisponível, sem nova tentativa do Gerador")
+            return ctx
         if erro is None:
             ctx.resultado_execucao = resultado
             total = resultado.get("total_retornado") if resultado else 0

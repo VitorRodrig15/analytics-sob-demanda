@@ -10,6 +10,10 @@
 --
 -- Idempotente: pode rodar várias vezes sem erro.
 -- Executar como script no DBeaver (Alt + X), conectado como "analytics".
+--
+-- Senha: 'troque_esta_senha_no_env' abaixo é só um valor inicial. O passo 4
+-- do README roda este arquivo e, em seguida, troca a senha pela do
+-- AGENT_DB_PASSWORD do .env - não é preciso editar este arquivo.
 -- =============================================================================
 
 DO $$

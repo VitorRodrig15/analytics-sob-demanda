@@ -32,7 +32,7 @@ warnings.filterwarnings("ignore")
 
 LLM_MODEL = os.getenv("LLM_MODEL", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning")
 NVIDIA_BASE_URL = os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
-MAX_TOKENS = 1200        # folga pro raciocinio interno + a resposta nao truncar
+MAX_TOKENS = 4000        # folga pro raciocinio interno + a resposta nao truncar (igual ao grafo)
 TEMPERATURE = 0.2        # baixa de proposito: respostas consistentes, nao criativas
 
 

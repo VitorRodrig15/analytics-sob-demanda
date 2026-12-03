@@ -27,7 +27,9 @@ from tools import TOOLS, execute_tool
 
 LLM_MODEL = os.getenv("LLM_MODEL", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning")
 NVIDIA_BASE_URL = os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
-MAX_TOKENS = 1200
+# 4000, igual ao grafo: com o modelo de raciocinio (desde 18/11), 1200 as
+# vezes acabava no raciocinio interno e a rodada vinha sem texto.
+MAX_TOKENS = 4000
 TEMPERATURE = 0.2
 MAX_RODADAS = 5  # trava de seguranca contra loop infinito de tool calls
 

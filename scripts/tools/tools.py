@@ -5,6 +5,7 @@ Uso (de outro script):
     resultado_json = execute_tool("busca_vetorial", {"pergunta": "..."})
 """
 import json
+import logging
 import os
 import re
 import time
@@ -14,7 +15,9 @@ import psycopg
 
 from search import retrieve
 
-MAX_ROWS = 50          # nenhuma consulta devolve mais que isso pro agente
+logger = logging.getLogger(__name__)
+
+MAX_ROWS = 50         # nenhuma consulta devolve mais que isso pro agente
 STATEMENT_CHARS = 4000  # limite de tamanho do SQL que aceitamos ler
 
 # Bloqueia aqui mesmo antes de chegar no banco. A trava que importa de
@@ -80,6 +83,25 @@ def agent_database_url() -> str:
     return urlunsplit((parts.scheme, netloc, parts.path, "", ""))
 
 
+# Mensagem mostrada no lugar do erro cru de conexao: o texto do psycopg traz
+# IP, porta e usuario do banco, que nao devem chegar ao gestor (vao so pro log).
+ERRO_CONEXAO = (
+    "Não foi possível acessar o banco de dados agora. "
+    "Tente de novo em alguns minutos."
+)
+
+
+def erro_de_conexao(exc: Exception) -> bool:
+    """True quando a falha e de infraestrutura (banco fora do ar, senha
+    errada, rede), e nao do SQL: refazer o SQL nao resolve esse tipo de erro.
+    O timeout da consulta (QueryCanceled) continua sendo erro do SQL."""
+    if isinstance(exc, KeyError):  # AGENT_DB_USER / AGENT_DB_PASSWORD ausentes no .env
+        return True
+    return isinstance(exc, psycopg.OperationalError) and not isinstance(
+        exc, psycopg.errors.QueryCanceled
+    )
+
+
 def tool_busca_vetorial(pergunta: str, k: int = 3, excluir_tipo: str | None = None) -> str:
     # a API da NVIDIA as vezes devolve um 500 passageiro; 1 retentativa resolve
     try:
@@ -115,8 +137,11 @@ def tool_consulta_banco(sql: str) -> str:
                 cur.execute(f"SELECT * FROM ({sql}) AS consulta LIMIT {MAX_ROWS}")
                 columns = [d.name for d in cur.description]
                 rows = cur.fetchall()
-    except psycopg.Error as exc:
-        # devolve o erro pro agente corrigir sozinho, sem derrubar o script
+    except (psycopg.Error, KeyError) as exc:
+        if erro_de_conexao(exc):
+            logger.error("tool_consulta_banco: falha de conexao com o banco: %s", exc)
+            return json.dumps({"erro": ERRO_CONEXAO}, ensure_ascii=False)
+        # erro do SQL: devolve pro agente corrigir sozinho, sem derrubar o script
         return json.dumps({"erro": str(exc).splitlines()[0]})
 
     return json.dumps(

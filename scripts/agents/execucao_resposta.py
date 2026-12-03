@@ -21,6 +21,7 @@ Uso como módulo:
     from execucao_resposta import executar_sql, responder
     resultado, erro = executar_sql("SELECT COUNT(*) AS total FROM dw.orders")
 """
+import logging
 import os
 import re
 from datetime import date, datetime
@@ -32,7 +33,9 @@ from openai import OpenAI
 from prompt_base import PERFIL_VORTEX
 from skills import instrucao
 from state import AgentContext
-from tools import agent_database_url
+from tools import ERRO_CONEXAO, agent_database_url, erro_de_conexao
+
+logger = logging.getLogger(__name__)
 
 MAX_ROWS = 50  # mesmo limite de tool_consulta_banco (scripts/tools/tools.py)
 
@@ -87,7 +90,11 @@ def executar_sql(sql: str) -> tuple[dict | None, str | None]:
                 cur.execute(f"SELECT * FROM ({sql}\n) AS consulta LIMIT {MAX_ROWS}")
                 columns = [d.name for d in cur.description]
                 rows = cur.fetchall()
-    except psycopg.Error as exc:
+    except (psycopg.Error, KeyError) as exc:
+        if erro_de_conexao(exc):
+            # detalhe (IP, porta, usuario) so no log do servidor
+            logger.error("executar_sql: falha de conexao com o banco: %s", exc)
+            return None, ERRO_CONEXAO
         return None, str(exc).splitlines()[0]
 
     resultado = {

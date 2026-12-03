@@ -158,30 +158,47 @@ gerados, exemplos de execução, prints de resultado).
 
 ```bash
 copy .env.example .env
-# edite o .env e cole a sua NVIDIA_API_KEY
-docker compose up -d
+docker compose up -d --build
 ```
 
-**3. Baixar o dataset** (requer conta no Kaggle):
+No `.env`, preencha **dois** valores:
+
+| Variável | O que colocar |
+|---|---|
+| `NVIDIA_API_KEY` | a sua chave da NVIDIA |
+| `AGENT_DB_PASSWORD` | uma senha qualquer, escolhida por você, para o usuário `agente_leitura` (o usuário só de leitura que os agentes usam para consultar o banco) |
+
+Não é preciso editar `sql/agent_readonly_role.sql`: o passo 4 aplica a senha
+do `.env` nesse usuário. Se mudar a senha depois, rode o passo 4 de novo.
+
+**3. Baixar o dataset** (requer conta no Kaggle). Escolha um dos dois jeitos:
+
+- pelo navegador: baixe o zip em
+  [kaggle.com/datasets/olistbr/brazilian-ecommerce](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
+  e extraia os 9 CSVs direto em `data/raw/olist/`;
+- pelo Python da sua máquina (fora do Docker), com `pip install kagglehub`:
 
 ```python
 import kagglehub
 path = kagglehub.dataset_download("olistbr/brazilian-ecommerce")
+print(path)  # pasta onde ficaram os CSVs
 ```
 
-Copie os CSVs extraídos para `data/raw/olist/`.
+Depois copie os 9 CSVs dessa pasta para `data/raw/olist/`.
 
-**4. Criar o schema `dw` e a role de leitura dos agentes** (o `rag_schema.sql`
-é aplicado sozinho pelo `embed_chunks.py` no passo seguinte, mas o `dw` e a
-role não):
+**4. Criar o schema `dw` e o usuário de leitura dos agentes**, já com a senha
+do `.env` (o `rag_schema.sql` é aplicado sozinho pelo `embed_chunks.py` no
+passo seguinte, mas o `dw` e o usuário não):
 
 ```bash
 docker compose exec app python -c "
 import os, psycopg
+from psycopg import sql
 url = os.environ['DATABASE_URL'].replace('+psycopg', '')
 with psycopg.connect(url) as conn, conn.cursor() as cur:
     cur.execute(open('sql/dw_schema.sql').read())
     cur.execute(open('sql/agent_readonly_role.sql').read())
+    cur.execute(sql.SQL('ALTER ROLE agente_leitura PASSWORD {}').format(sql.Literal(os.environ['AGENT_DB_PASSWORD'])))
 "
 ```
 
@@ -195,9 +212,16 @@ docker compose exec app python scripts/ingestao/validate_knowledge.py   # E2 —
 docker compose exec app python scripts/ingestao/build_chunks.py         # E2 — divide o dicionário em chunks
 docker compose exec app python scripts/ingestao/embed_chunks.py         # E2 — gera os embeddings
 docker compose exec app python scripts/ingestao/validate_ingestion.py   # E2 — valida a ingestão
-docker compose exec app python scripts/ingestao/rag_pipeline.py "qual o ticket médio?"  # E3 — pergunta ao pipeline RAG
-docker compose exec app python scripts/legado/agent.py "qual foi a receita de 2017?" # E4 — pergunta ao agente com tools
-docker compose exec app python scripts/agents/grafo.py "qual foi a receita de 2017?"  # E5 — pergunta ao sistema multi-agente
+docker compose exec app python scripts/agents/grafo.py "qual foi a receita de 2017?"  # E5 — pergunta ao sistema multi-agente (arquitetura final)
+```
+
+Opcional, só para comparar com as entregas anteriores: estes dois scripts
+**não fazem parte da arquitetura final** (o grafo de `scripts/agents/` não usa
+nenhum deles).
+
+```bash
+docker compose exec app python scripts/ingestao/rag_pipeline.py "qual o ticket médio?"  # E3 — pipeline RAG, sem agentes
+docker compose exec app python scripts/legado/agent.py "qual foi a receita de 2017?"     # E4 — agente único com tool calling
 ```
 
 **6. Subir a API e o chat (E6):**
@@ -207,7 +231,20 @@ docker compose exec app uvicorn api:app --host 0.0.0.0 --port 8000 --app-dir scr
 docker compose exec -e DATABASE_URL= app chainlit run scripts/interface/chainlit_app.py --host 0.0.0.0 --port 8001
 ```
 
-Depois, `http://localhost:8000/docs` (Swagger da API) e `http://localhost:8001` (chat).
+Os dois comandos ficam rodando: use um terminal para cada. Depois, abra
+`http://localhost:8001` (chat) ou `http://localhost:8000/docs` (Swagger, para
+testar a API pelo navegador). Para testar a API direto pelo terminal:
+
+```bash
+curl http://localhost:8000/health
+curl -X POST http://localhost:8000/perguntar -H "Content-Type: application/json" -d "{\"pergunta\": \"Qual foi a receita de 2017?\"}"
+```
+
+No PowerShell, o equivalente ao segundo comando é:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/perguntar -ContentType "application/json" -Body '{"pergunta": "Qual foi a receita de 2017?"}'
+```
 
 **7. Testes e avaliação (E7):**
 
@@ -220,6 +257,23 @@ docker compose exec app python scripts/testes_manuais/avaliar_agentes.py   # ava
 > segundos ([docs/entregas/E3](docs/entregas/E3/README.md)). Com o modelo
 > atual, uma pergunta leva em média 6,4s no grafo completo.
 
+## Atualizações
+
+Melhorias feitas depois das entregas, a partir de revisões do projeto.
+
+**03/12/2026: revisão de instalação do zero.** O passo a passo deste README foi
+refeito numa pasta nova, do clone até o chat respondendo, e estes pontos foram
+ajustados:
+
+| O que foi visto | O que mudou |
+|---|---|
+| A senha do usuário `agente_leitura` estava fixa em `sql/agent_readonly_role.sql`, e o README só pedia a chave da NVIDIA no `.env`: os agentes não conseguiam entrar no banco | O `.env` passa a ter a senha (`AGENT_DB_PASSWORD`) e o passo 4 aplica essa senha no banco; não é mais preciso editar o arquivo SQL |
+| Qualquer erro na execução voltava ao Gerador de SQL, inclusive falha de conexão com o banco, gastando chamadas de LLM sem chance de dar certo | Falha de conexão (banco fora do ar, senha errada) encerra a pergunta com uma mensagem clara, sem nova tentativa; erro do próprio SQL continua voltando ao Gerador |
+| A mensagem de erro do banco mostrava ao usuário o endereço e a porta do servidor | O usuário recebe uma mensagem genérica; o detalhe fica só no terminal da API |
+| O agente legado da E4 às vezes respondia "(a LLM não retornou texto nesta rodada)": o limite de 1200 tokens acabava no raciocínio interno do modelo | O limite do legado e do pipeline RAG da E3 subiu para 4000, igual ao grafo; o Orquestrador passou de 150 para 600 tokens (o raciocínio dele chegou a usar 143 nas 22 perguntas da avaliação) |
+| Não estava claro se a pasta `legado/` fazia parte da arquitetura final | O passo 5 separa os scripts da E3 e da E4 como opcionais: o grafo de `scripts/agents/` não usa nenhum deles |
+| Faltavam comandos para testar a API sem o chat | O passo 6 traz exemplos com `curl` e PowerShell |
+
 ## Segurança e dados sensíveis
 
 - A chave da API da NVIDIA fica só no `.env` local, **fora do Git** (veja
@@ -227,5 +281,12 @@ docker compose exec app python scripts/testes_manuais/avaliar_agentes.py   # ava
 - Os CSVs brutos do Olist (`data/raw/`) e os arquivos gerados (`data/processed/`)
   também ficam fora do Git — por licença do Kaggle e por serem reproduzíveis a
   partir do pipeline.
+- Os agentes consultam o banco com o usuário `agente_leitura`, que só lê o
+  schema `dw` (o próprio PostgreSQL recusa qualquer escrita) e tem limite de
+  30 segundos por consulta.
+- Se o banco estiver fora do ar ou a senha estiver errada, o gestor recebe
+  só uma mensagem genérica e o Gerador de SQL não é chamado de novo (refazer o
+  SQL não resolve falha de conexão). O detalhe técnico (endereço, porta,
+  usuário) aparece apenas no terminal onde a API está rodando.
 - Nenhum dado pessoal real está envolvido: o Olist já é um dataset público e
   anonimizado.
