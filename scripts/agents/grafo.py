@@ -23,11 +23,13 @@ Uso como CLI (dentro do container):
 """
 import argparse
 import os
+import time
+from functools import lru_cache
 
 from langgraph.graph import END, StateGraph
 from openai import OpenAI
 
-from execucao_resposta import executar_sql, responder
+from execucao_resposta import executar_sql, formatar_valor, material_da_resposta, responder
 from gerador_sql import gerar_sql
 from grafo_routing import (
     rotear_apos_execucao,
@@ -37,8 +39,14 @@ from grafo_routing import (
 )
 from orquestrador import classificar_intencao
 from semantico_rag import buscar_contexto
+from skills import instrucao
+from skills.campo_existe import resolver_campo
+from skills.conferencia import conferir, resposta_padrao
+from skills.consulta_pronta import montar_consulta
+from skills.metrica_indisponivel import resolver_metrica
 from skills.periodo import resolver_periodo
 from skills.recorte import resolver_recorte
+from skills.resposta_simples import montar_resposta_simples
 from state import AgentContext
 from validador import validar_sql
 
@@ -64,6 +72,12 @@ def no_semantico_rag(ctx: AgentContext) -> AgentContext:
     ctx.registrar(
         f"semantico_rag: buscou {len(ctx.contexto_rag)} trecho(s) de contexto"
     )
+    # skills campo_existe e metrica_indisponivel: pergunta de dado que a base
+    # nao consegue responder vai direto para a resposta, sem gastar SQL
+    if ctx.intencao in ("dado", "ambas"):
+        ctx.impedimento = resolver_campo(ctx.pergunta) or resolver_metrica(ctx.pergunta)
+        if ctx.impedimento:
+            ctx.registrar(f"skill {ctx.impedimento['skill']}: {ctx.impedimento['pedido']}, sem SQL")
     return ctx
 
 
@@ -91,6 +105,16 @@ def no_gerador_sql(ctx: AgentContext, client: OpenAI) -> AgentContext:
             detalhe = ", ".join(ctx.recorte["dimensoes"]) or "uma linha"
             ctx.registrar(f"skill recorte: {ctx.recorte['tipo']} ({detalhe})")
 
+    # skill consulta_pronta: no caso simples, o SQL vem do dicionário e o
+    # Gerador nem é chamado. Só na primeira tentativa: se for reprovado ou der
+    # erro, a correção vai para o Gerador
+    if erro_anterior is None and ctx.tentativas == 0:
+        pronta = montar_consulta(ctx)
+        if pronta:
+            ctx.sql_gerado = pronta["sql"]
+            ctx.registrar(f"skill consulta_pronta: {pronta['metrica']}, sem LLM")
+            return ctx
+
     ctx.sql_gerado = gerar_sql(
         ctx.pergunta, ctx.contexto_rag, erro_anterior, client,
         periodo=ctx.periodo, recorte=ctx.recorte,
@@ -100,7 +124,10 @@ def no_gerador_sql(ctx: AgentContext, client: OpenAI) -> AgentContext:
 
 
 def no_validador(ctx: AgentContext) -> AgentContext:
-    resultado = validar_sql(ctx.sql_gerado or "", periodo=ctx.periodo)
+    resultado = validar_sql(
+        ctx.sql_gerado or "", periodo=ctx.periodo,
+        pergunta=ctx.pergunta, contexto_rag=ctx.contexto_rag,
+    )
     ctx.validacao_ok = resultado.ok
     if resultado.ok:
         ctx.registrar("validador: SQL aprovado")
@@ -135,9 +162,41 @@ def no_execucao_resposta(ctx: AgentContext, client: OpenAI) -> AgentContext:
             )
             return ctx
 
-    ctx.resposta_final = responder(ctx, client)
+    # skill resposta_simples: um único número dispensa a LLM
+    simples = montar_resposta_simples(ctx)
+    if simples:
+        ctx.resposta_final = simples
+        ctx.registrar("skill resposta_simples: resposta montada sem LLM")
+    else:
+        ctx.resposta_final = _responder_conferido(ctx, client)
     ctx.registrar("execucao_resposta: resposta final gerada")
     return ctx
+
+
+def _responder_conferido(ctx: AgentContext, client: OpenAI) -> str:
+    """Skill de conferência numérica: todo número da resposta tem que estar
+    no material que a LLM recebeu. Refaz uma vez; se errar de novo, usa o
+    texto padrão montado pelo código."""
+    material = material_da_resposta(ctx)
+    resposta = responder(ctx, client)
+    fora = conferir(resposta, material)
+    if not fora:
+        ctx.registrar("skill conferencia: ok")
+        return resposta
+
+    numeros = ", ".join(formatar_valor(n) if n % 1 else str(n) for n in fora)
+    ctx.registrar(f"skill conferencia: numeros fora do material ({numeros}), refazendo")
+    resposta = responder(ctx, client, correcao=instrucao("conferencia", numeros=numeros))
+    fora = conferir(resposta, material)
+    if not fora:
+        ctx.registrar("skill conferencia: ok na segunda tentativa")
+        return resposta
+
+    ctx.registrar(
+        "skill conferencia: numeros ainda fora do material "
+        f"({', '.join(str(n) for n in fora)}), usado texto padrão"
+    )
+    return resposta_padrao(ctx)
 
 
 def _rotear_apos_execucao_resposta(ctx: AgentContext) -> str:
@@ -151,17 +210,38 @@ def _rotear_apos_execucao_resposta(ctx: AgentContext) -> str:
     return rotear_apos_execucao(ctx)
 
 
+def _medido(etapa: str, no):
+    """Envolve um nó para somar em ctx.tempos quanto tempo ele levou. Soma
+    porque a mesma etapa pode rodar mais de uma vez no loop de correção."""
+    def executar(ctx: AgentContext) -> AgentContext:
+        inicio = time.perf_counter()
+        try:
+            return no(ctx)
+        finally:
+            ctx.tempos[etapa] = round(ctx.tempos.get(etapa, 0) + time.perf_counter() - inicio, 3)
+    return executar
+
+
+@lru_cache(maxsize=1)
+def _grafo_compilado():
+    """Grafo compilado e cliente da LLM criados uma vez por processo (antes,
+    a cada pergunta)."""
+    return montar_grafo()
+
+
 def montar_grafo():
     """Monta e compila o StateGraph com os 5 agentes e o loop de correcao."""
     client = OpenAI(base_url=NVIDIA_BASE_URL, api_key=os.environ["NVIDIA_API_KEY"])
 
     grafo = StateGraph(AgentContext)
 
-    grafo.add_node("orquestrador", lambda ctx: no_orquestrador(ctx, client))
-    grafo.add_node("semantico_rag", no_semantico_rag)
-    grafo.add_node("gerador_sql", lambda ctx: no_gerador_sql(ctx, client))
-    grafo.add_node("validador", no_validador)
-    grafo.add_node("execucao_resposta", lambda ctx: no_execucao_resposta(ctx, client))
+    grafo.add_node("orquestrador", _medido("orquestrador", lambda ctx: no_orquestrador(ctx, client)))
+    grafo.add_node("semantico_rag", _medido("semantico_rag", lambda ctx: no_semantico_rag(ctx)))
+    grafo.add_node("gerador_sql", _medido("gerador_sql", lambda ctx: no_gerador_sql(ctx, client)))
+    grafo.add_node("validador", _medido("validador", lambda ctx: no_validador(ctx)))
+    grafo.add_node(
+        "execucao_resposta", _medido("execucao_resposta", lambda ctx: no_execucao_resposta(ctx, client))
+    )
 
     grafo.set_entry_point("orquestrador")
 
@@ -177,7 +257,7 @@ def montar_grafo():
     grafo.add_conditional_edges(
         "semantico_rag",
         rotear_apos_semantico,
-        {"definicao": "execucao_resposta", "gerar_sql": "gerador_sql"},
+        {"definicao": "execucao_resposta", "impedimento": "execucao_resposta", "gerar_sql": "gerador_sql"},
     )
     grafo.add_edge("gerador_sql", "validador")
     grafo.add_conditional_edges(
@@ -203,7 +283,7 @@ def montar_grafo():
 
 def run_grafo(pergunta: str, verbose: bool = False) -> AgentContext:
     """Roda o grafo completo e devolve o AgentContext final."""
-    compilado = montar_grafo()
+    compilado = _grafo_compilado()
     estado_inicial = AgentContext(pergunta=pergunta)
 
     # recursion_limit alto o bastante pra cobrir o loop de correcao

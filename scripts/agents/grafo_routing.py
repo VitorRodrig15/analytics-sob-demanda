@@ -20,6 +20,8 @@ def rotear_apos_orquestrador(ctx: AgentContext) -> str:
 def rotear_apos_semantico(ctx: AgentContext) -> str:
     if ctx.intencao == "definicao":
         return "definicao"
+    if ctx.impedimento:
+        return "impedimento"
     return "gerar_sql"
 
 

@@ -11,13 +11,17 @@ Regras, nessa ordem:
 3. toda tabela referenciada está no schema dw, e precisa haver pelo menos
    uma - sem isso a resposta não é um dado real do banco;
 4. se a skill de período resolveu as datas, o SQL usa exatamente essas
-   datas - sem isso a resposta informaria um período diferente do consultado.
+   datas - sem isso a resposta informaria um período diferente do consultado;
+5. com a pergunta e o contexto, o WHERE só tem filtros que a pergunta ou a
+   métrica pedem (skill de filtros).
 """
 
 from dataclasses import dataclass
 
 import sqlglot
 from sqlglot import exp
+
+from skills.filtros import conferir_filtros
 
 
 @dataclass
@@ -26,7 +30,12 @@ class ValidacaoResultado:
     motivo: str | None = None
 
 
-def validar_sql(sql: str, periodo: dict | None = None) -> ValidacaoResultado:
+def validar_sql(
+    sql: str,
+    periodo: dict | None = None,
+    pergunta: str | None = None,
+    contexto_rag: list[dict] | None = None,
+) -> ValidacaoResultado:
     try:
         statements = sqlglot.parse(sql, read="postgres")
     except sqlglot.errors.ParseError as e:
@@ -114,5 +123,10 @@ def validar_sql(sql: str, periodo: dict | None = None) -> ValidacaoResultado:
                     f"o.order_purchase_timestamp < '{periodo['fim']}'"
                 ),
             )
+
+    if pergunta is not None:
+        motivo = conferir_filtros(sql, pergunta, contexto_rag or [])
+        if motivo:
+            return ValidacaoResultado(ok=False, motivo=motivo)
 
     return ValidacaoResultado(ok=True)

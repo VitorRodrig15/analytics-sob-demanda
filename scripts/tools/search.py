@@ -17,6 +17,7 @@ import argparse
 import os
 import warnings
 from dataclasses import dataclass
+from functools import lru_cache
 
 import psycopg
 from langchain_nvidia_ai_endpoints import NVIDIAEmbeddings
@@ -56,6 +57,14 @@ def to_pgvector(values: list[float]) -> str:
     return "[" + ",".join(f"{v:.7f}" for v in values) + "]"
 
 
+@lru_cache(maxsize=1)
+def _embedder() -> NVIDIAEmbeddings:
+    """Cliente de embeddings criado uma vez por processo: criar um novo a cada
+    busca custava ~360 ms (medido), sem nenhum ganho."""
+    return NVIDIAEmbeddings(model=EMBEDDING_MODEL, api_key=os.environ["NVIDIA_API_KEY"],
+                            dimensions=EMBEDDING_DIM, truncate="END")
+
+
 def retrieve(pergunta: str, k: int = 3, tipo: str | None = None,
              excluir_tipo: str | None = None) -> list[RetrievedChunk]:
     """Busca os k chunks mais parecidos com a pergunta em rag.documents, por
@@ -65,9 +74,7 @@ def retrieve(pergunta: str, k: int = 3, tipo: str | None = None,
     None busca em todos os tipos. excluir_tipo tira um doc_type da busca.
     Conexao somente leitura.
     """
-    embedder = NVIDIAEmbeddings(model=EMBEDDING_MODEL, api_key=os.environ["NVIDIA_API_KEY"],
-                                dimensions=EMBEDDING_DIM, truncate="END")
-    vector = to_pgvector(embedder.embed_query(pergunta))
+    vector = to_pgvector(_embedder().embed_query(pergunta))
 
     with psycopg.connect(database_url()) as conn:
         conn.read_only = True

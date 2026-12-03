@@ -81,7 +81,8 @@ def test_gerador_sem_periodo_nao_muda_a_mensagem():
 
 
 def test_no_gerador_sql_resolve_e_guarda_o_periodo():
-    ctx = AgentContext(pergunta="Qual foi a receita de 2017?", intencao="dado")
+    # "do Sudeste" tira a pergunta da consulta pronta: o Gerador e chamado
+    ctx = AgentContext(pergunta="Qual foi a receita do Sudeste em 2017?", intencao="dado")
     with patch("grafo.gerar_sql", return_value="SELECT 1") as mocked:
         grafo.no_gerador_sql(ctx, client=None)
     assert ctx.periodo["inicio"] == "2017-01-01"

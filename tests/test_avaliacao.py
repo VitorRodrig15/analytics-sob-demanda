@@ -46,3 +46,25 @@ def test_estabilidade_compara_o_valor_que_o_gestor_ve():
     a = {"resultado_execucao": {"linhas": [{"v": "4.16"}]}, "resposta_final": "", "duracao_s": 1}
     b = {"resultado_execucao": {"linhas": [{"v": "4.1561163432020396"}]}, "resposta_final": "", "duracao_s": 1}
     assert resumir([item], {"x": [a, b]})["x"]["corretas"] == 2
+
+
+def test_estabilidade_ignora_ordem_e_colunas_extras():
+    # mesmos valores, outra ordem e uma coluna a mais: o gestor ve o mesmo numero
+    item = {"id": "x", "estavel": True}
+    a = {"resultado_execucao": {"linhas": [{"f": "boleto", "t": "121.39"}, {"f": "credit_card", "t": "142.39"}]},
+         "resposta_final": "", "duracao_s": 1}
+    b = {"resultado_execucao": {"linhas": [{"f": "credit_card", "t": "142.39", "pedidos": 74066},
+                                           {"f": "boleto", "t": "121.39", "pedidos": 19139}]},
+         "resposta_final": "", "duracao_s": 1}
+    c = {"resultado_execucao": {"linhas": [{"f": "credit_card", "t": "142.44"}, {"f": "boleto", "t": "121.40"}]},
+         "resposta_final": "", "duracao_s": 1}
+    assert resumir([item], {"x": [a, b]})["x"]["corretas"] == 2
+    assert resumir([item], {"x": [a, c]})["x"]["corretas"] == 0
+
+
+def test_tempos_por_etapa_faz_a_media_onde_a_etapa_rodou():
+    from avaliar_agentes import tempos_por_etapa
+    execucoes = {"a": [{"tempos": {"orquestrador": 1.0, "gerador_sql": 4.0}},
+                       {"tempos": {"orquestrador": 3.0}}],
+                 "b": [{"erro_execucao_script": "x"}]}
+    assert tempos_por_etapa(execucoes) == {"orquestrador": (2.0, 2), "gerador_sql": (4.0, 1)}

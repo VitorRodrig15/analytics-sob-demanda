@@ -17,7 +17,9 @@ class AgentContext:
     tentativas: int = 0
     periodo: dict | None = None  # skill de período (skills/periodo)
     recorte: dict | None = None  # skill total vs grupo (skills/recorte)
+    impedimento: dict | None = None  # skills campo_existe e metrica_indisponivel
     historico: list[str] = field(default_factory=list)
+    tempos: dict[str, float] = field(default_factory=dict)  # segundos por etapa
 
     def registrar(self, evento: str) -> None:
         self.historico.append(evento)

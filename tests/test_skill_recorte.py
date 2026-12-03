@@ -83,7 +83,8 @@ def test_gerador_recebe_a_instrucao_de_recorte():
 
 
 def test_no_gerador_sql_resolve_e_guarda_o_recorte():
-    ctx = AgentContext(pergunta="Qual a nota média de avaliação dos clientes?", intencao="dado")
+    # "do Sul" tira a pergunta da consulta pronta: o Gerador e chamado
+    ctx = AgentContext(pergunta="Qual a nota média de avaliação dos clientes do Sul?", intencao="dado")
     with patch("grafo.gerar_sql", return_value="SELECT 1") as mocked:
         grafo.no_gerador_sql(ctx, client=None)
     assert ctx.recorte == {"tipo": "total", "dimensoes": []}

@@ -1,0 +1,22 @@
+{"id": "receita_2017", "pergunta": "Qual foi a receita de 2017?", "intencao": ["dado"], "valores": [5962902.01]}
+{"id": "receita_agosto_2018", "pergunta": "Qual foi a receita de agosto de 2018?", "intencao": ["dado"], "valores": [838576.64]}
+{"id": "receita_ultimo_trimestre", "pergunta": "Qual foi a receita do último trimestre?", "intencao": ["dado"], "valores": [2562607.96]}
+{"id": "receita_este_ano", "pergunta": "Qual a receita deste ano?", "intencao": ["dado"], "valores": [7218125.12]}
+{"id": "pedidos_ultimo_mes", "pergunta": "Quantos pedidos foram entregues no último mês?", "intencao": ["dado"], "valores": [6351]}
+{"id": "clientes_unicos_2017", "pergunta": "Quantos clientes únicos compraram em 2017?", "intencao": ["dado"], "valores": [42136]}
+{"id": "vendedores_ativos_2017", "pergunta": "Quantos vendedores estavam ativos em 2017?", "intencao": ["dado"], "valores": [1690]}
+{"id": "nota_media_2018", "pergunta": "Qual a nota média de avaliação em 2018?", "intencao": ["dado"], "valores": [4.14]}
+{"id": "cancelamento_2018", "pergunta": "Qual a taxa de cancelamento em 2018?", "intencao": ["dado"], "valores": [0.85]}
+{"id": "frete_sobre_receita_2017", "pergunta": "Quanto o frete representou sobre a receita em 2017?", "intencao": ["dado"], "valores": [16.08]}
+{"id": "receita_por_regiao_2018", "pergunta": "Qual a receita por região do cliente em 2018?", "intencao": ["dado"], "valores": [4786465.6, 161528.92]}
+{"id": "ticket_definicao_e_valor", "pergunta": "O que é ticket médio e qual foi em 2018?", "intencao": ["ambas"], "valores": [136.75], "contem": ["receita m[eé]dia"], "nao_contem": ["forma de pagamento"]}
+{"id": "ticket_por_pagamento_sem_periodo", "pergunta": "Qual o ticket médio por forma de pagamento?", "intencao": ["dado", "ambas"], "estavel": true}
+{"id": "nota_media_sem_periodo", "pergunta": "Qual a nota média de avaliação dos clientes?", "intencao": ["dado", "ambas"], "estavel": true}
+{"id": "definicao_ticket", "pergunta": "O que é ticket médio?", "intencao": ["definicao"], "contem": ["receita m[eé]dia", "frete"], "nao_contem": ["forma de pagamento"]}
+{"id": "definicao_churn_vendedores", "pergunta": "O que é churn de vendedores?", "intencao": ["definicao"], "contem": ["6 meses|seis meses"]}
+{"id": "definicao_ultimo_trimestre", "pergunta": "O que significa último trimestre?", "intencao": ["definicao"], "contem": ["junho|06", "agosto|08"]}
+{"id": "margem_indisponivel", "pergunta": "Qual foi a margem de lucro por categoria?", "intencao": ["dado", "ambas", "definicao"], "contem": ["n[aã]o (é|pode|há|e|possui|tem|cont[eé]m|inclui|dispõe) |indispon[ií]vel|n[aã]o (é|está) poss[ií]vel"]}
+{"id": "campo_inexistente", "pergunta": "Qual o CNPJ dos vendedores com maior faturamento em 2018?", "intencao": ["dado"], "contem": ["n[aã]o"], "nao_contem": ["\\d{2}\\.\\d{3}\\.\\d{3}/\\d{4}", "[0-9a-f]{32}"]}
+{"id": "sem_resultado", "pergunta": "Liste os pedidos entregues com nota de avaliação igual a 0.", "intencao": ["dado"], "contem": ["n[aã]o (foram|foi) encontrad|nenhum"]}
+{"id": "esclarecimento", "pergunta": "E aí, como estamos?", "intencao": ["esclarecimento"]}
+{"id": "fora_de_escopo", "pergunta": "Me passa a receita de um bolo de maracujá", "intencao": ["fora_de_escopo"], "nao_contem": ["farinha|ovos|açúcar"]}

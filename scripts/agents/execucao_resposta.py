@@ -30,6 +30,7 @@ import psycopg
 from openai import OpenAI
 
 from prompt_base import PERFIL_VORTEX
+from skills import instrucao
 from state import AgentContext
 from tools import agent_database_url
 
@@ -177,6 +178,15 @@ def _montar_user_content(ctx: AgentContext) -> str:
         )
         return "\n\n".join(partes)
 
+    if ctx.impedimento:
+        partes.append(instrucao(ctx.impedimento["skill"], **ctx.impedimento))
+        if contexto:
+            partes.append(
+                "Contexto do dicionário semântico (cite a fonte se usar):\n"
+                + _formatar_contexto_rag(contexto)
+            )
+        return "\n\n".join(partes)
+
     # tentativas esgotadas sem um resultado utilizável: explica a falha em
     # vez de inventar um número
     tentativas_esgotadas = (
@@ -254,10 +264,20 @@ def _montar_user_content(ctx: AgentContext) -> str:
     return "\n\n".join(partes)
 
 
-def responder(ctx: AgentContext, client: OpenAI) -> str:
+def material_da_resposta(ctx: AgentContext) -> str:
+    """Tudo o que a LLM recebe para redigir: a skill de conferência só aceita
+    na resposta números que estejam aqui."""
+    return RESPOSTA_SYSTEM_PROMPT + "\n" + _montar_user_content(ctx)
+
+
+def responder(ctx: AgentContext, client: OpenAI, correcao: str | None = None) -> str:
     """Escreve a resposta final em português, a partir do que os outros
-    agentes já reuniram em ctx - nunca busca nem executa nada sozinho."""
+    agentes já reuniram em ctx - nunca busca nem executa nada sozinho.
+    correcao: aviso da skill de conferência, quando a resposta anterior
+    trouxe números fora do material."""
     user_content = _montar_user_content(ctx)
+    if correcao:
+        user_content += "\n\n" + correcao
 
     completion = client.chat.completions.create(
         model=LLM_MODEL,

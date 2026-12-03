@@ -80,10 +80,21 @@ def _como_o_gestor_ve(valor):
         return valor
 
 
-def assinatura_resultado(ctx: dict) -> str:
+def assinatura_resultado(ctx: dict, colunas: set | None = None) -> str:
+    """Resultado como o gestor vê: números a 2 casas, sem depender da ordem das
+    linhas e, com colunas, só com as colunas presentes em todas as execuções."""
     resultado = ctx.get("resultado_execucao") or {}
-    linhas = [{k: _como_o_gestor_ve(v) for k, v in linha.items()} for linha in resultado.get("linhas") or []]
-    return json.dumps(linhas, sort_keys=True, default=str)
+    linhas = [
+        {k: _como_o_gestor_ve(v) for k, v in linha.items() if colunas is None or k in colunas}
+        for linha in resultado.get("linhas") or []
+    ]
+    return json.dumps(sorted(json.dumps(l, sort_keys=True, default=str) for l in linhas))
+
+
+def _colunas_comuns(execucoes: list[dict]) -> set:
+    conjuntos = [set(linha) for c in execucoes
+                 for linha in ((c.get("resultado_execucao") or {}).get("linhas") or [])[:1]]
+    return set.intersection(*conjuntos) if conjuntos else set()
 
 
 def carregar_dataset(so: list[str] | None) -> list[dict]:
@@ -117,7 +128,8 @@ def resumir(itens: list[dict], execucoes: dict[str, list[dict]]) -> dict:
         corretas = sum(not f for f in falhas)
         estavel = None
         if item.get("estavel"):
-            estavel = len({assinatura_resultado(c) for c in validas}) <= 1
+            comuns = _colunas_comuns(validas)
+            estavel = len({assinatura_resultado(c, comuns) for c in validas}) <= 1
             if not estavel:
                 corretas = 0
         resumo[item["id"]] = {
@@ -136,7 +148,22 @@ def resumo_anterior(atual: Path) -> dict | None:
     return json.loads(anteriores[-1].read_text(encoding="utf-8")) if anteriores else None
 
 
-def escrever_relatorio(nome: str, resumo: dict, anterior: dict | None) -> str:
+ORDEM_ETAPAS = ["orquestrador", "semantico_rag", "gerador_sql", "validador", "execucao_resposta"]
+
+
+def tempos_por_etapa(execucoes: dict[str, list[dict]]) -> dict[str, tuple[float, int]]:
+    """Tempo médio de cada etapa do grafo (ctx.tempos), só nas execuções em
+    que ela rodou: {etapa: (media_s, execucoes)}."""
+    soma, quantas = {}, {}
+    for rodadas in execucoes.values():
+        for ctx in rodadas:
+            for etapa, segundos in (ctx.get("tempos") or {}).items():
+                soma[etapa] = soma.get(etapa, 0) + segundos
+                quantas[etapa] = quantas.get(etapa, 0) + 1
+    return {e: (round(soma[e] / quantas[e], 2), quantas[e]) for e in soma}
+
+
+def escrever_relatorio(nome: str, resumo: dict, anterior: dict | None, etapas: dict | None = None) -> str:
     total = sum(r["corretas"] for r in resumo.values())
     validas = sum(r["validas"] for r in resumo.values())
     linhas = [
@@ -160,6 +187,12 @@ def escrever_relatorio(nome: str, resumo: dict, anterior: dict | None) -> str:
         if r["erros_script"]:
             falhas += f" ({r['erros_script']} execução(ões) falharam na API)"
         linhas.append(f"| {id_} | {r['corretas']}/{r['validas']} | {antes} | {r['tempo_medio_s']}s | {falhas} |")
+    if etapas:
+        linhas += ["", "## Tempo médio por etapa", "",
+                   "| Etapa | Tempo médio | Execuções em que rodou |", "|---|---|---|"]
+        for etapa in sorted(etapas, key=lambda e: ORDEM_ETAPAS.index(e) if e in ORDEM_ETAPAS else 99):
+            media, quantas = etapas[etapa]
+            linhas.append(f"| {etapa} | {media}s | {quantas} |")
     texto = "\n".join(linhas) + "\n"
     RELATORIO.write_text(texto, encoding="utf-8")
     return texto
@@ -179,7 +212,7 @@ def reavaliar(nome: str, itens: list[dict]) -> None:
     caminho.write_text(json.dumps({"nome": nome, "resumo": resumo}, ensure_ascii=False, indent=1), encoding="utf-8")
     anteriores = sorted(p for p in EXECUCOES.glob("*_resumo.json") if p.name < caminho.name)
     anterior = json.loads(anteriores[-1].read_text(encoding="utf-8")) if anteriores else None
-    print(escrever_relatorio(nome, resumo, anterior))
+    print(escrever_relatorio(nome, resumo, anterior, tempos_por_etapa(execucoes)))
 
 
 def main() -> None:
@@ -213,7 +246,7 @@ def main() -> None:
     resumo = resumir(itens, execucoes)
     caminho_resumo = EXECUCOES / f"{nome}_resumo.json"
     caminho_resumo.write_text(json.dumps({"nome": nome, "resumo": resumo}, ensure_ascii=False, indent=1), encoding="utf-8")
-    print("\n" + escrever_relatorio(nome, resumo, resumo_anterior(caminho_resumo)))
+    print("\n" + escrever_relatorio(nome, resumo, resumo_anterior(caminho_resumo), tempos_por_etapa(execucoes)))
 
 
 if __name__ == "__main__":
