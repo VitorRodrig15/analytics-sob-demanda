@@ -1,0 +1,9 @@
+{"id": "regiao_depois_de_receita", "turnos": ["Qual foi a receita de 2017?", "E no Sudeste?"], "intencao": ["dado"], "valores": [3836545.92]}
+{"id": "ano_depois_de_receita", "turnos": ["Qual foi a receita de 2017?", "E em 2018?"], "intencao": ["dado"], "valores": [7218125.12]}
+{"id": "regiao_e_ano_encadeados", "turnos": ["Qual foi a receita de 2017?", "E no Sudeste?", "E em 2018?"], "intencao": ["dado"], "valores": [4786465.6]}
+{"id": "regiao_depois_de_pedidos", "turnos": ["Quantos pedidos foram entregues no último mês?", "E no Nordeste?"], "intencao": ["dado"], "valores": [433]}
+{"id": "ano_depois_de_nota", "turnos": ["Qual a nota média de avaliação em 2018?", "E em 2017?"], "intencao": ["dado"], "valores": [4.17]}
+{"id": "ano_depois_de_receita_por_regiao", "turnos": ["Qual a receita por região do cliente em 2018?", "E em 2017?"], "intencao": ["dado"], "valores": [3836545.92, 164418.73]}
+{"id": "definicao_por_pronome", "turnos": ["Qual foi o ticket médio em 2018?", "E qual a definição disso?"], "intencao": ["definicao", "ambas"], "contem": ["ticket", "receita m[eé]dia"]}
+{"id": "troca_para_definicao", "turnos": ["Qual foi a receita de 2017?", "O que é churn de vendedores?"], "intencao": ["definicao"], "contem": ["6 meses|seis meses"], "nao_contem": ["5\\.?962\\.?902"]}
+{"id": "troca_para_outro_dado", "turnos": ["Qual foi a receita de 2017?", "Quantos clientes únicos compraram em 2018?"], "intencao": ["dado"], "valores": [51612], "nao_contem": ["5\\.?962\\.?902"]}

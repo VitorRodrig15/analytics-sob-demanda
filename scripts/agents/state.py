@@ -20,6 +20,11 @@ class AgentContext:
     impedimento: dict | None = None  # skills campo_existe e metrica_indisponivel
     historico: list[str] = field(default_factory=list)
     tempos: dict[str, float] = field(default_factory=dict)  # segundos por etapa
+    # memória de conversa: últimos turnos (pergunta, pergunta_interpretada,
+    # resposta) e a pergunta como o gestor escreveu, quando a skill
+    # continuidade a reescreve em ctx.pergunta
+    conversa: list[dict] = field(default_factory=list)
+    pergunta_original: str | None = None
 
     def registrar(self, evento: str) -> None:
         self.historico.append(evento)

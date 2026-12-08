@@ -41,6 +41,12 @@ O fluxo é um **workflow condicional com loop de correção**: se o SQL falhar n
 validação ou na execução, o erro volta para o Gerador de SQL corrigir (até 3
 tentativas), em vez de o sistema simplesmente falhar.
 
+**Memória de conversa.** Antes do Orquestrador, o nó `memoria` lê os últimos 3
+turnos da conversa e transforma continuações como "E no Sudeste?" numa pergunta
+completa ("Qual foi a receita de 2017 no Sudeste?"). As conversas ficam no
+schema `chat` do Postgres, fora dos agentes: a API carrega e grava, e o chat
+permite começar uma conversa nova ou apagar a atual.
+
 ## Skills: regras fixas tiradas da LLM
 
 Cada skill é uma pasta em `scripts/agents/skills/<nome>/` com um `SKILL.md`
@@ -50,6 +56,7 @@ LLM real.
 
 | Skill | Onde atua | O problema que resolve |
 |---|---|---|
+| `continuidade` | Memória (antes do Orquestrador) | "E no Sudeste?" chegava sozinho e virava pedido de esclarecimento; agora vira pergunta completa usando a conversa (região, período e recorte por regra; referências como "disso" pela LLM) |
 | `periodo` | Gerador de SQL | A mesma pergunta dava valores diferentes porque a LLM escolhia as datas; agora o código fixa as datas (sem período citado: jan/2017 a ago/2018) |
 | `recorte` | Gerador de SQL | Pedido de valor total voltava agrupado; o código decide entre total e "por grupo" |
 | `consulta_pronta` | Gerador de SQL | Pergunta simples sobre uma métrica do dicionário usa o SQL já validado, sem LLM |
@@ -77,12 +84,25 @@ e confere valor, intenção, texto e estabilidade entre as execuções.
 Tempo médio por etapa na última rodada: Orquestrador 1,07s · Semântico/RAG
 0,66s · Gerador de SQL 2,90s · Validador 0,01s · Execução e Resposta 2,77s.
 Relatório completo em [`docs/avaliacao/relatorio.md`](docs/avaliacao/relatorio.md).
-Além disso, 243 testes automatizados (pytest, sem chamar a LLM) protegem as
+Além disso, 279 testes automatizados (pytest, sem chamar a LLM) protegem as
 regras, as rotas e as skills.
 
+**Memória de conversa:** 9 conversas de 2 ou 3 turnos
+([`docs/avaliacao/conversas.jsonl`](docs/avaliacao/conversas.jsonl)), 3 vezes
+cada, conferindo a resposta do último turno.
+
+| | Sem memória | Com memória |
+|---|---|---|
+| Respostas corretas no último turno | 6 de 27 | **27 de 27** |
+
+As 6 que já acertavam sem memória são as trocas de assunto (o último turno já é
+uma pergunta completa). Relatório em
+[`docs/avaliacao/relatorio_conversas.md`](docs/avaliacao/relatorio_conversas.md).
+
 **Limites conhecidos:** o dataset de avaliação é pequeno (fecha os erros
-conhecidos, não prova que não haverá novos); não há memória entre perguntas;
-perguntas complexas ainda dependem da LLM (~10s); a primeira chamada de
+conhecidos, não prova que não haverá novos); a memória usa só os últimos 3
+turnos, e continuações que não são troca de região, período ou recorte dependem
+da LLM para reescrever a pergunta; perguntas complexas ainda dependem da LLM (~10s); a primeira chamada de
 embeddings após um tempo parado é mais lenta.
 
 ## Stack técnico
@@ -131,14 +151,14 @@ gerados, exemplos de execução, prints de resultado).
 ```
 ├── docker-compose.yml, Dockerfile   → ambiente (PostgreSQL + pgvector + Python)
 ├── requirements.txt                 → dependências Python
-├── sql/                             → scripts SQL dos schemas dw (dados) e rag (conhecimento)
+├── sql/                             → scripts SQL dos schemas dw (dados), rag (conhecimento) e chat (conversas)
 ├── knowledge/                       → dicionário semântico (métricas, regras, tabelas, exemplos de SQL)
 ├── scripts/                         → pipeline completo (ver subpastas abaixo)
 │   ├── agents/                      → os 5 nós do grafo multiagente (E5): orquestrador, semântico/RAG,
 │   │                                  gerador de SQL, validador, execução e resposta + grafo.py/grafo_routing.py
-│   │   └── skills/                  → as 10 skills (SKILL.md + código de cada regra fixa)
+│   │   └── skills/                  → as 11 skills (SKILL.md + código de cada regra fixa)
 │   ├── tools/                       → ferramentas usadas pelos agentes (busca vetorial, consulta ao banco)
-│   ├── interface/                   → API REST (FastAPI) e frontend (Chainlit) da E6
+│   ├── interface/                   → API REST (FastAPI), frontend (Chainlit) e conversas.py (memória, schema chat)
 │   ├── ingestao/                    → carga do banco e pipeline de embeddings do RAG (E2/E3)
 │   ├── legado/                      → agente da E4 (tool-calling livre), superado pelo grafo da E5
 │   └── testes_manuais/              → scripts de avaliação que rodam a LLM de verdade (não são pytest)
@@ -246,11 +266,39 @@ No PowerShell, o equivalente ao segundo comando é:
 Invoke-RestMethod -Method Post -Uri http://localhost:8000/perguntar -ContentType "application/json" -Body '{"pergunta": "Qual foi a receita de 2017?"}'
 ```
 
+**Conversa com memória.** Sem `conversa_id`, cada pergunta é tratada sozinha.
+Para o sistema entender continuações, crie uma conversa e mande o id junto
+(o schema `chat` é criado sozinho na primeira chamada):
+
+```powershell
+$conversa = Invoke-RestMethod -Method Post -Uri http://localhost:8000/conversas
+$corpo = @{ pergunta = "Qual foi a receita de 2017?"; conversa_id = $conversa.id } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/perguntar -ContentType "application/json" -Body $corpo
+$corpo = @{ pergunta = "E no Sudeste?"; conversa_id = $conversa.id } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/perguntar -ContentType "application/json" -Body $corpo
+```
+
+A segunda resposta traz `pergunta_interpretada`: "Qual foi a receita de 2017 no
+Sudeste?". As outras rotas:
+
+| Rota | O que faz |
+|---|---|
+| `POST /conversas` | cria uma conversa e devolve o `id` |
+| `GET /conversas` | lista as conversas (mais recentes primeiro) |
+| `GET /conversas/{id}` | mostra a conversa com todas as mensagens |
+| `DELETE /conversas/{id}` | apaga a conversa e as mensagens |
+
+No chat, cada aba aberta já começa uma conversa. Comandos: `/nova` começa outra
+conversa (a anterior continua salva) e `/limpar` apaga a conversa atual e começa
+outra. O botão de lápis no canto de cima faz o mesmo que `/nova`. Quando a pergunta é reescrita, a resposta mostra "Entendi como: ...".
+
 **7. Testes e avaliação (E7):**
 
 ```bash
-docker compose exec app python -m pytest                                   # 243 testes, sem LLM
+docker compose exec app python -m pytest                                   # 279 testes, sem LLM
 docker compose exec app python scripts/testes_manuais/avaliar_agentes.py   # avaliação com a LLM real (3 execuções por pergunta)
+docker compose exec app python scripts/testes_manuais/avaliar_conversas.py                 # memória: conversas com a LLM real
+docker compose exec app python scripts/testes_manuais/avaliar_conversas.py --sem-memoria   # linha de base, só o último turno
 ```
 
 > Com o GPT-OSS-20B, usado até a E3, cada chamada à LLM levava de 130 a 180
@@ -260,6 +308,18 @@ docker compose exec app python scripts/testes_manuais/avaliar_agentes.py   # ava
 ## Atualizações
 
 Melhorias feitas depois das entregas, a partir de revisões do projeto.
+
+**08/12/2026: memória de conversa.** Antes, cada mensagem chegava sozinha aos
+agentes: "E no Sudeste?" depois de "Qual foi a receita de 2017?" virava pedido
+de esclarecimento.
+
+| O que mudou | Onde |
+|---|---|
+| Conversas e mensagens guardadas no Postgres, num schema separado (`chat`). O usuário só de leitura dos agentes não enxerga esse schema | `sql/chat_schema.sql`, `scripts/interface/conversas.py` |
+| Rotas para criar, listar, ver e apagar conversas; `/perguntar` aceita `conversa_id` e devolve `pergunta_interpretada`. Sem `conversa_id`, funciona como antes | `scripts/interface/api.py` |
+| Novo primeiro nó do grafo, `memoria`, com a skill `continuidade`: transforma a continuação em pergunta completa antes do Orquestrador. Região, período e recorte por regra; referências ("disso") e troca de métrica pela LLM | `scripts/agents/grafo.py`, `scripts/agents/skills/continuidade/` |
+| Chat com `/nova` e `/limpar`, e "Entendi como: ..." quando a pergunta foi reescrita | `scripts/interface/chainlit_app.py` |
+| Avaliação de conversas: 6 de 27 sem memória, 27 de 27 com memória | `docs/avaliacao/conversas.jsonl`, `scripts/testes_manuais/avaliar_conversas.py` |
 
 **03/12/2026: revisão de instalação do zero.** O passo a passo deste README foi
 refeito numa pasta nova, do clone até o chat respondendo, e estes pontos foram

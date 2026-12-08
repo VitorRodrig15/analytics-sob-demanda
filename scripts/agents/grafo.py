@@ -2,6 +2,7 @@
 de roteamento de grafo_routing.py como arestas condicionais.
 
 Fluxo (ver docs/entregas/E5/design.md):
+    memoria --> orquestrador (skill continuidade: "E no Sudeste?" vira pergunta completa)
     orquestrador --esclarecimento--> execucao_resposta --> END
     orquestrador --fora_de_escopo--> execucao_resposta --> END
     orquestrador --com_contexto--> semantico_rag
@@ -44,6 +45,7 @@ from skills import instrucao
 from skills.campo_existe import resolver_campo
 from skills.conferencia import conferir, resposta_padrao
 from skills.consulta_pronta import montar_consulta
+from skills.continuidade import resolver_continuidade
 from skills.metrica_indisponivel import resolver_metrica
 from skills.periodo import resolver_periodo
 from skills.recorte import resolver_recorte
@@ -57,6 +59,28 @@ NVIDIA_BASE_URL = os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com
 # precisar de um TypedDict). Cada nó recebe uma instância real de
 # AgentContext, mas .invoke() devolve um dict simples - por isso run_grafo()
 # reconstrói a dataclass no final.
+
+
+def no_memoria(ctx: AgentContext, client: OpenAI) -> AgentContext:
+    """Primeiro nó: com conversa anterior, a skill continuidade transforma
+    uma continuação ("E no Sudeste?") numa pergunta completa. Os agentes
+    seguintes trabalham só com ctx.pergunta, como antes da memória."""
+    if not ctx.conversa:
+        return ctx
+    try:
+        reescrita = resolver_continuidade(ctx.pergunta, ctx.conversa, client)
+    except Exception as exc:  # LLM fora do ar: segue com a pergunta como veio
+        ctx.registrar(f"skill continuidade: falhou ({type(exc).__name__}), pergunta mantida")
+        return ctx
+    if reescrita is None:
+        ctx.registrar(f"skill continuidade: pergunta independente ({len(ctx.conversa)} turno(s) de contexto)")
+        return ctx
+    ctx.pergunta_original = ctx.pergunta
+    ctx.pergunta = reescrita["pergunta"]
+    ctx.registrar(
+        f'skill continuidade: "{ctx.pergunta_original}" -> "{ctx.pergunta}" ({reescrita["origem"]})'
+    )
+    return ctx
 
 
 def no_orquestrador(ctx: AgentContext, client: OpenAI) -> AgentContext:
@@ -243,6 +267,7 @@ def montar_grafo():
 
     grafo = StateGraph(AgentContext)
 
+    grafo.add_node("memoria", _medido("memoria", lambda ctx: no_memoria(ctx, client)))
     grafo.add_node("orquestrador", _medido("orquestrador", lambda ctx: no_orquestrador(ctx, client)))
     grafo.add_node("semantico_rag", _medido("semantico_rag", lambda ctx: no_semantico_rag(ctx)))
     grafo.add_node("gerador_sql", _medido("gerador_sql", lambda ctx: no_gerador_sql(ctx, client)))
@@ -251,7 +276,8 @@ def montar_grafo():
         "execucao_resposta", _medido("execucao_resposta", lambda ctx: no_execucao_resposta(ctx, client))
     )
 
-    grafo.set_entry_point("orquestrador")
+    grafo.set_entry_point("memoria")
+    grafo.add_edge("memoria", "orquestrador")
 
     grafo.add_conditional_edges(
         "orquestrador",
@@ -289,10 +315,14 @@ def montar_grafo():
     return grafo.compile()
 
 
-def run_grafo(pergunta: str, verbose: bool = False) -> AgentContext:
-    """Roda o grafo completo e devolve o AgentContext final."""
+def run_grafo(pergunta: str, verbose: bool = False, conversa: list[dict] | None = None) -> AgentContext:
+    """Roda o grafo completo e devolve o AgentContext final.
+
+    conversa: últimos turnos da conversa, do mais antigo para o mais novo,
+    cada um com pergunta, pergunta_interpretada e resposta (a API carrega do
+    schema chat). Sem conversa, a pergunta é tratada sozinha."""
     compilado = _grafo_compilado()
-    estado_inicial = AgentContext(pergunta=pergunta)
+    estado_inicial = AgentContext(pergunta=pergunta, conversa=list(conversa or []))
 
     # recursion_limit alto o bastante pra cobrir o loop de correcao
     # (ate MAX_TENTATIVAS=3 voltas) sem bater no limite padrao do LangGraph

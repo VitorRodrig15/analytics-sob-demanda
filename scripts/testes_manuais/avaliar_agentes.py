@@ -148,7 +148,7 @@ def resumo_anterior(atual: Path) -> dict | None:
     return json.loads(anteriores[-1].read_text(encoding="utf-8")) if anteriores else None
 
 
-ORDEM_ETAPAS = ["orquestrador", "semantico_rag", "gerador_sql", "validador", "execucao_resposta"]
+ORDEM_ETAPAS = ["memoria", "orquestrador", "semantico_rag", "gerador_sql", "validador", "execucao_resposta"]
 
 
 def tempos_por_etapa(execucoes: dict[str, list[dict]]) -> dict[str, tuple[float, int]]:

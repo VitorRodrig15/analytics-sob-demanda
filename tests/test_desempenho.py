@@ -44,4 +44,5 @@ def test_run_grafo_registra_o_tempo_de_cada_etapa_percorrida():
     with patch("grafo.classificar_intencao", return_value="esclarecimento"), \
          patch("grafo.responder", return_value="Pode detalhar a pergunta?"):
         ctx = grafo.run_grafo("e ai, como estamos?")
-    assert set(ctx.tempos) == {"orquestrador", "execucao_resposta"}
+    # memoria roda sempre (sem conversa, só repassa a pergunta)
+    assert set(ctx.tempos) == {"memoria", "orquestrador", "execucao_resposta"}
