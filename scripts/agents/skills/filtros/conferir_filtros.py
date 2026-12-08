@@ -31,6 +31,14 @@ UF = {
 }
 
 
+REGIOES = {"norte": "Norte", "nordeste": "Nordeste", "centro oeste": "Centro-Oeste",
+           "sul": "Sul", "sudeste": "Sudeste"}
+# estados com nome de região dentro: "do Sul" aqui não é a região Sul
+ESTADOS_COM_REGIAO = re.compile(r"\b(?:rio grande do (?:sul|norte)|mato grosso do sul)\b")
+# "por região" é agrupamento: todas as regiões aparecem, sem filtro
+RECORTE_REGIAO = re.compile(r"\b(?:por|cada|entre as) regi(?:ao|oes)\b")
+
+
 def _normalizar(texto: str) -> str:
     texto = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9]+", " ", texto).strip()
@@ -82,12 +90,46 @@ def colunas_da_referencia(contexto_rag: list[dict]) -> set[str]:
     return colunas
 
 
+def regioes_da_pergunta(pergunta: str) -> list[str]:
+    """Regiões citadas na pergunta como filtro ("no Sudeste"), sem contar
+    "por região" nem nomes de estado ("Rio Grande do Sul")."""
+    texto = _normalizar(pergunta)
+    if RECORTE_REGIAO.search(texto):
+        return []
+    texto = ESTADOS_COM_REGIAO.sub(" ", texto)
+    return [nome for chave, nome in REGIOES.items() if re.search(rf"\b{chave}\b", texto)]
+
+
+def filtro_faltando(sql: str, pergunta: str) -> str | None:
+    """A pergunta cita uma região e o SQL não usa essa região em lugar
+    nenhum (WHERE, CASE ou HAVING): a resposta sairia como o total."""
+    regioes = regioes_da_pergunta(pergunta)
+    if not regioes:
+        return None
+    arvore = _parse(sql)
+    if arvore is None:
+        return None
+    literais = {_normalizar(str(l.this)) for l in arvore.find_all(exp.Literal) if l.is_string}
+    faltando = [r for r in regioes if _normalizar(r) not in literais]
+    if not faltando:
+        return None
+    lista = ", ".join(f"'{r}'" for r in faltando)
+    return (
+        f"A pergunta pede a regiao {lista}, mas o SQL nao filtra por ela: a resposta "
+        f"sairia como o total. Filtre c.customer_region = {lista.split(', ')[0]} "
+        "(ou s.seller_region, se a pergunta falar em vendedor)."
+    )
+
+
 def conferir_filtros(sql: str, pergunta: str, contexto_rag: list[dict]) -> str | None:
     """Devolve o motivo da reprovação, ou None se todos os filtros foram
-    pedidos pela pergunta ou pela métrica."""
+    pedidos pela pergunta ou pela métrica e nenhum filtro pedido faltou."""
     arvore = _parse(sql)
     if arvore is None:
         return None  # SQL inválido já é reprovado pelo Validador
+    motivo = filtro_faltando(sql, pergunta)
+    if motivo:
+        return motivo
     pergunta_norm = _normalizar(pergunta)
     permitidas = None  # calculado só se precisar
 

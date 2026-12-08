@@ -63,7 +63,7 @@ LLM real.
 | `campo_existe` | Semântico / RAG | Dado que a base não tem (CNPJ, CPF, telefone...) era "inventado"; agora a resposta avisa e sugere o que existe |
 | `metrica_indisponivel` | Semântico / RAG | Margem, lucro, CMV e ROI precisam de custo, que a base não tem; responde sem tentar SQL |
 | checagem de período | Validador | Reprova o SQL que não usa as datas resolvidas pela skill `periodo` |
-| `filtros` | Validador | Reprova filtro que a pergunta não pediu (ex.: região copiada de outro exemplo) |
+| `filtros` | Validador | Reprova filtro que a pergunta não pediu (ex.: região copiada de outro exemplo) e também região pedida que ficou fora do SQL (a resposta sairia como o total) |
 | formatação | Resposta | Números chegam à LLM já no padrão brasileiro (R$, milhar, 2 casas) |
 | `conferencia` | Resposta | Todo número do texto precisa estar no resultado do banco; se não estiver, a LLM refaz uma vez |
 | `resposta_simples` | Resposta | Resultado de um valor só vira frase montada pelo código, sem LLM |
@@ -84,7 +84,7 @@ e confere valor, intenção, texto e estabilidade entre as execuções.
 Tempo médio por etapa na última rodada: Orquestrador 1,07s · Semântico/RAG
 0,66s · Gerador de SQL 2,90s · Validador 0,01s · Execução e Resposta 2,77s.
 Relatório completo em [`docs/avaliacao/relatorio.md`](docs/avaliacao/relatorio.md).
-Além disso, 279 testes automatizados (pytest, sem chamar a LLM) protegem as
+Além disso, 290 testes automatizados (pytest, sem chamar a LLM) protegem as
 regras, as rotas e as skills.
 
 **Memória de conversa:** 9 conversas de 2 ou 3 turnos
@@ -295,7 +295,7 @@ outra. O botão de lápis no canto de cima faz o mesmo que `/nova`. Quando a per
 **7. Testes e avaliação (E7):**
 
 ```bash
-docker compose exec app python -m pytest                                   # 279 testes, sem LLM
+docker compose exec app python -m pytest                                   # 290 testes, sem LLM
 docker compose exec app python scripts/testes_manuais/avaliar_agentes.py   # avaliação com a LLM real (3 execuções por pergunta)
 docker compose exec app python scripts/testes_manuais/avaliar_conversas.py                 # memória: conversas com a LLM real
 docker compose exec app python scripts/testes_manuais/avaliar_conversas.py --sem-memoria   # linha de base, só o último turno
@@ -320,6 +320,8 @@ de esclarecimento.
 | Novo primeiro nó do grafo, `memoria`, com a skill `continuidade`: transforma a continuação em pergunta completa antes do Orquestrador. Região, período e recorte por regra; referências ("disso") e troca de métrica pela LLM | `scripts/agents/grafo.py`, `scripts/agents/skills/continuidade/` |
 | Chat com `/nova` e `/limpar`, e "Entendi como: ..." quando a pergunta foi reescrita | `scripts/interface/chainlit_app.py` |
 | Avaliação de conversas: 6 de 27 sem memória, 27 de 27 com memória | `docs/avaliacao/conversas.jsonl`, `scripts/testes_manuais/avaliar_conversas.py` |
+| O Gerador às vezes esquecia o filtro de região ("receita de 2017 no Sudeste" saiu com a receita total). A skill `filtros` passou a reprovar o SQL quando a região pedida não aparece nele, e o Gerador refaz | `scripts/agents/skills/filtros/` |
+| Manual de uso para o usuário final, com o fluxo dos agentes documentado | `docs/manual/Manual_de_Uso_Assistente_de_Dados.pdf` |
 
 **03/12/2026: revisão de instalação do zero.** O passo a passo deste README foi
 refeito numa pasta nova, do clone até o chat respondendo, e estes pontos foram

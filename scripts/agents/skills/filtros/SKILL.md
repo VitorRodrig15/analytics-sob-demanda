@@ -1,6 +1,6 @@
 ---
 nome: filtros
-descricao: Confere se o WHERE do SQL tem só os filtros que a pergunta ou a métrica pedem. Filtro copiado de outro exemplo do dicionário reprova o SQL, e o loop de correção manda o Gerador refazer.
+descricao: Confere se o WHERE do SQL tem só os filtros que a pergunta ou a métrica pedem, e se a região citada na pergunta não ficou de fora. Filtro a mais ou região faltando reprova o SQL, e o loop de correção manda o Gerador refazer.
 usado_por: validador (no grafo, em no_validador)
 codigo: conferir_filtros.py
 ---
@@ -36,8 +36,32 @@ Um valor "aparece na pergunta" quando todas as suas palavras estão nela
 aceita a sigla ou o nome do estado, e forma de pagamento aceita o nome em
 português (`credit_card` em "cartão de crédito").
 
+## Filtro faltando: região pedida e ausente no SQL
+
+O contrário também acontece: em 08/12/2026, "Qual foi a receita de 2017 no
+Sudeste?" veio sem `customer_region = 'Sudeste'`, e a resposta mostrou a
+receita total de 2017 (5.962.902,01) como se fosse a do Sudeste
+(3.836.545,92).
+
+Quando a pergunta cita uma região (Norte, Nordeste, Centro-Oeste, Sul ou
+Sudeste), o nome dela precisa aparecer como valor em algum lugar do SQL
+(WHERE, CASE ou HAVING). Se não aparecer, o SQL é reprovado e o Gerador
+refaz com o motivo.
+
+Não conta como região pedida:
+
+- "por região", "cada região", "entre as regiões" (é agrupamento: todas as
+  regiões aparecem no resultado);
+- nomes de estado com região dentro: Rio Grande do Sul, Rio Grande do Norte,
+  Mato Grosso do Sul.
+
+Conferido contra os 135 SQLs corretos gravados nas avaliações: nenhum seria
+reprovado.
+
 ## Limites
 
 - Não confere o sentido do filtro, só se ele foi pedido.
+- O filtro faltando só é conferido para região. Estado, cidade, categoria e
+  forma de pagamento citados na pergunta ainda dependem do Gerador.
 - Uma métrica nova no dicionário passa a valer automaticamente, desde que o
   SQL de referência dela traga os filtros obrigatórios.

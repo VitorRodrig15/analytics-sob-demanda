@@ -93,3 +93,55 @@ def test_no_validador_passa_pergunta_e_contexto():
                        sql_gerado=BASE + " AND c.customer_region IN ('Sudeste', 'Nordeste')")
     grafo.no_validador(ctx)
     assert ctx.validacao_ok is False and "customer_region" in ctx.motivo_rejeicao
+
+
+# --- filtro faltando: a pergunta cita uma região e o SQL não filtra por ela ---
+# Visto em 08/12: "Qual foi a receita de 2017 no Sudeste?" veio sem o filtro de
+# região e a resposta mostrou a receita total de 2017 (5.962.902,01).
+from skills.filtros.conferir_filtros import filtro_faltando, regioes_da_pergunta
+
+SEM_REGIAO = """SELECT ROUND(SUM(oi.price), 2) AS receita
+FROM dw.orders o JOIN dw.order_items oi ON oi.order_id = o.order_id
+WHERE o.order_status = 'delivered'
+  AND o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2018-01-01'"""
+
+COM_REGIAO = """SELECT SUM(oi.price) AS receita
+FROM dw.orders o JOIN dw.customers c ON c.customer_id = o.customer_id
+JOIN dw.order_items oi ON oi.order_id = o.order_id
+WHERE o.order_status = 'delivered' AND c.customer_region = 'Sudeste'
+  AND o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2018-01-01'"""
+
+
+def test_regiao_pedida_e_ausente_no_sql_e_reprovada():
+    motivo = conferir_filtros(SEM_REGIAO, "Qual foi a receita de 2017 no Sudeste?", [])
+    assert motivo and "'Sudeste'" in motivo and "total" in motivo
+
+
+def test_regiao_pedida_e_presente_no_sql_passa():
+    assert conferir_filtros(COM_REGIAO, "Qual foi a receita de 2017 no Sudeste?", []) is None
+
+
+def test_regiao_em_case_when_tambem_conta():
+    sql = """SELECT SUM(CASE WHEN c.customer_region = 'Sudeste' THEN oi.price END) AS sudeste,
+                    SUM(CASE WHEN c.customer_region = 'Nordeste' THEN oi.price END) AS nordeste
+             FROM dw.orders o JOIN dw.customers c ON c.customer_id = o.customer_id
+             JOIN dw.order_items oi ON oi.order_id = o.order_id WHERE o.order_status = 'delivered'"""
+    assert filtro_faltando(sql, "Compare a receita do Sudeste com a do Nordeste em 2018.") is None
+
+
+def test_validador_reprova_e_manda_o_gerador_refazer():
+    resultado = validar_sql(SEM_REGIAO, pergunta="Qual foi a receita de 2017 no Sudeste?", contexto_rag=[])
+    assert resultado.ok is False and "Sudeste" in resultado.motivo
+
+
+@pytest.mark.parametrize("pergunta, esperado", [
+    ("Qual foi a receita de 2017 no Sudeste?", ["Sudeste"]),
+    ("Qual a receita da região Centro-Oeste?", ["Centro-Oeste"]),
+    ("Qual a receita do Sul e do Norte?", ["Norte", "Sul"]),
+    ("Qual a receita por região do cliente em 2018?", []),   # agrupamento, não filtro
+    ("Quantos pedidos no Rio Grande do Sul?", []),           # estado, não a região Sul
+    ("Qual o ticket médio em Mato Grosso do Sul?", []),
+    ("Qual foi a receita de 2017?", []),
+])
+def test_regioes_da_pergunta(pergunta, esperado):
+    assert regioes_da_pergunta(pergunta) == esperado

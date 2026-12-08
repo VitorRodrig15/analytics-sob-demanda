@@ -16,7 +16,7 @@
 | troca_para_definicao | 3/3 | O que é churn de vendedores? |  |
 | troca_para_outro_dado | 3/3 | Quantos clientes únicos compraram em 2018? |  |
 
-## Com memória (`conversas_memoria_2026-12-08_1624`)
+## Com memória (`conversas_memoria_2026-12-08_1742`)
 
 **27 de 27** respostas corretas no último turno.
 

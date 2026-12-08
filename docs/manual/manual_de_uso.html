@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Manual de Uso - Assistente de Dados Vortex Marketplace</title>
+<style>
+  @page { size: A4; margin: 18mm 17mm 20mm 17mm;
+    @bottom-right { content: "Página " counter(page); font: 9pt "Segoe UI", Arial, sans-serif; color: #6b7280; }
+    @bottom-left { content: "Manual de Uso - Assistente de Dados Vortex Marketplace"; font: 9pt "Segoe UI", Arial, sans-serif; color: #6b7280; }
+  }
+  @page :first { @bottom-right { content: none; } @bottom-left { content: none; } }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.5; color: #1f2937; margin: 0; }
+  h1 { font-size: 20pt; color: #0f3d5e; margin: 0 0 6mm; padding-bottom: 2mm; border-bottom: 2px solid #0f3d5e; break-after: avoid; }
+  h2 { font-size: 13.5pt; color: #0f3d5e; margin: 7mm 0 2.5mm; break-after: avoid; }
+  h3 { font-size: 11pt; color: #1f2937; margin: 5mm 0 2mm; break-after: avoid; }
+  p { margin: 0 0 3mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: 1mm; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 9.5pt; background: #eef2f7; padding: 0 1.2mm; border-radius: 2px; }
+  pre { font-family: Consolas, "Courier New", monospace; font-size: 8.8pt; background: #f3f5f8; border: 1px solid #dde3ea; border-radius: 4px; padding: 3mm; white-space: pre-wrap; margin: 0 0 4mm; break-inside: avoid; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 4mm; font-size: 9.6pt; break-inside: auto; }
+  tr { break-inside: avoid; }
+  th { background: #0f3d5e; color: #fff; text-align: left; padding: 1.6mm 2.2mm; font-weight: 600; }
+  td { border-bottom: 1px solid #dde3ea; padding: 1.6mm 2.2mm; vertical-align: top; }
+  tr:nth-child(even) td { background: #f7f9fb; }
+  .capitulo { break-before: page; }
+  .nota, .atencao, .dica { border-left: 4px solid; padding: 2.5mm 3.5mm; margin: 0 0 4mm; border-radius: 0 4px 4px 0; break-inside: avoid; }
+  .nota { border-color: #2b6cb0; background: #ebf4fb; }
+  .dica { border-color: #2f855a; background: #edf7f0; }
+  .atencao { border-color: #c05621; background: #fdf3ea; }
+  .nota b:first-child, .dica b:first-child, .atencao b:first-child { display: block; margin-bottom: 1mm; }
+
+  /* capa */
+  .capa { height: 255mm; display: flex; flex-direction: column; justify-content: space-between; }
+  .capa .faixa { background: #0f3d5e; color: #fff; padding: 22mm 14mm 16mm; border-radius: 6px; margin-top: 30mm; }
+  .capa .faixa .sup { font-size: 11pt; letter-spacing: 2px; text-transform: uppercase; opacity: .8; }
+  .capa .faixa .titulo { font-size: 30pt; font-weight: 700; line-height: 1.15; margin: 4mm 0 5mm; }
+  .capa .faixa .sub { font-size: 13pt; opacity: .92; }
+  .capa .rodape { font-size: 10pt; color: #4b5563; border-top: 1px solid #cbd5e1; padding-top: 4mm; }
+  .capa .rodape b { color: #0f3d5e; }
+
+  /* sumário */
+  .sumario ol { list-style: none; padding: 0; counter-reset: none; }
+  .sumario > ol > li { font-weight: 600; margin: 2mm 0 .5mm; font-size: 11pt; color: #0f3d5e; }
+  .sumario ol ol { padding-left: 7mm; font-weight: 400; font-size: 9.8pt; color: #374151; margin: 0; line-height: 1.35; }
+  .sumario ol ol li { margin: 0; }
+
+  /* tela do chat */
+  .chat { background: #212121; color: #ececec; border-radius: 8px; padding: 4mm 5mm 3mm; margin: 0 0 4mm; font-size: 9.8pt; break-inside: avoid; }
+  .chat .barra { display: flex; justify-content: space-between; color: #9ca3af; font-size: 8.5pt; margin-bottom: 3mm; }
+  .chat .usuario { text-align: right; margin: 2mm 0; }
+  .chat .usuario span { background: #3a3a3a; padding: 1.5mm 3.5mm; border-radius: 14px; display: inline-block; }
+  .chat .bot { display: flex; gap: 3mm; margin: 2mm 0 3mm; }
+  .chat .bot .icone { width: 5mm; height: 5mm; border-radius: 50%; border: 1.6px solid #34d399; flex: none; margin-top: .8mm; }
+  .chat .bot .texto p { margin: 0 0 1.5mm; }
+  .chat .bot em { color: #d1d5db; }
+  .chat code { background: #3a3a3a; color: #ececec; }
+  .chat .entrada { border: 1px solid #3f3f3f; background: #2a2a2a; border-radius: 10px; padding: 2.5mm 3.5mm; color: #8b8b8b; margin-top: 3mm; }
+  .chat .rotulo { display: inline-block; background: #f59e0b; color: #111; font-weight: 700; font-size: 8pt; border-radius: 50%; width: 4.6mm; height: 4.6mm; text-align: center; line-height: 4.6mm; margin-right: 1.5mm; }
+  .legenda { font-size: 9pt; color: #4b5563; margin: -2mm 0 4mm; }
+  .legenda .rotulo { display: inline-block; background: #f59e0b; color: #111; font-weight: 700; font-size: 8pt; border-radius: 50%; width: 4.4mm; height: 4.4mm; text-align: center; line-height: 4.4mm; margin-right: 1mm; }
+
+  .historico { font-family: Consolas, "Courier New", monospace; font-size: 8.8pt; background: #f3f5f8; border: 1px solid #dde3ea; border-radius: 4px; padding: 3mm 4mm; margin: 0 0 4mm; break-inside: avoid; }
+  .historico div { padding: .4mm 0; }
+  .historico .skill { color: #2f855a; }
+  .historico .agente { color: #1e4e79; }
+  .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .duas > div { break-inside: avoid; }
+  .fluxo { text-align: center; margin: 2mm 0 4mm; break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<!-- ============================== CAPA ============================== -->
+<section class="capa">
+  <div class="faixa">
+    <div class="sup">Vortex Marketplace</div>
+    <div class="titulo">Manual de Uso do<br>Assistente de Dados</div>
+    <div class="sub">Sistema multiagente de analytics sob demanda: como usar o chat,
+      como ler as respostas e como funciona o fluxo dos agentes</div>
+  </div>
+  <div class="rodape">
+    <b>Público:</b> gestores e analistas que consultam dados pelo chat (capítulos 1 a 7) e
+    equipe técnica (capítulos 8 e 9).<br>
+    <b>Versão:</b> dezembro de 2026, com memória de conversa.<br>
+    <b>Projeto:</b> Analytics sob Demanda, Plano de Treinamento Técnico DELL.
+  </div>
+</section>
+
+<!-- ============================== SUMÁRIO ============================== -->
+<section class="capitulo sumario">
+  <h1>Sumário</h1>
+  <ol>
+    <li>1. Conhecendo o assistente
+      <ol><li>1.1 O que ele faz</li><li>1.2 O que ele não faz</li><li>1.3 De onde vêm os dados</li></ol></li>
+    <li>2. Primeiros passos
+      <ol><li>2.1 Acessando o chat</li><li>2.2 A tela do chat</li><li>2.3 Sua primeira pergunta</li></ol></li>
+    <li>3. Como fazer boas perguntas
+      <ol><li>3.1 Tipos de pergunta</li><li>3.2 Período</li><li>3.3 Recortes (por região, por mês...)</li>
+        <li>3.4 Dicas práticas</li></ol></li>
+    <li>4. O que dá para consultar
+      <ol><li>4.1 Métricas disponíveis</li><li>4.2 Dados e métricas que não existem na base</li></ol></li>
+    <li>5. Entendendo a resposta
+      <ol><li>5.1 As partes de uma resposta</li><li>5.2 Fontes</li><li>5.3 Respostas em lista</li></ol></li>
+    <li>6. Conversas e memória
+      <ol><li>6.1 Continuando uma pergunta</li><li>6.2 "Entendi como"</li><li>6.3 Nova conversa e apagar conversa</li>
+        <li>6.4 Limites da memória</li></ol></li>
+    <li>7. Mensagens do sistema e o que fazer</li>
+    <li>8. Como funciona por dentro: o fluxo dos agentes
+      <ol><li>8.1 Visão geral</li><li>8.2 Os agentes, um a um</li><li>8.3 As skills</li>
+        <li>8.4 O loop de correção</li><li>8.5 Exemplos reais, passo a passo</li><li>8.6 Segurança</li></ol></li>
+    <li>9. Guia rápido para a equipe técnica
+      <ol><li>9.1 Subir o sistema</li><li>9.2 Usar pela API</li><li>9.3 Testes e avaliação</li></ol></li>
+    <li>10. Perguntas frequentes</li>
+  </ol>
+</section>
+
+<!-- ============================== 1 ============================== -->
+<section class="capitulo">
+  <h1>1. Conhecendo o assistente</h1>
+
+  <h2>1.1 O que ele faz</h2>
+  <p>O Assistente de Dados responde, em português e em linguagem natural, perguntas sobre os
+    números do negócio da Vortex Marketplace. Você escreve a pergunta como falaria com um analista,
+    por exemplo <i>"Qual foi a receita de 2017?"</i>, e o assistente:</p>
+  <ul>
+    <li>entende o que você está pedindo (um número, uma definição ou os dois);</li>
+    <li>consulta o dicionário oficial de métricas da empresa, para usar sempre a mesma fórmula;</li>
+    <li>monta e confere a consulta ao banco de dados, sem você precisar saber SQL;</li>
+    <li>devolve o resultado com o período considerado e a fonte usada.</li>
+  </ul>
+  <p>Ele também lembra das últimas perguntas da conversa. Depois de perguntar a receita de 2017,
+    basta escrever <i>"E no Sudeste?"</i> para ter a receita de 2017 só no Sudeste.</p>
+
+  <h2>1.2 O que ele não faz</h2>
+  <ul>
+    <li><b>Não altera dados.</b> Ele só lê o banco; não existe pergunta que apague ou mude informação.</li>
+    <li><b>Não inventa números.</b> Todo número da resposta vem do banco de dados. Se o dado não existe
+      (custo, lucro, CPF, telefone...), ele avisa e sugere o que existe no lugar.</li>
+    <li><b>Não responde assuntos fora do negócio.</b> Perguntas sobre clima, receitas de cozinha ou
+      assuntos pessoais recebem uma recusa educada.</li>
+    <li><b>Não faz previsões.</b> Ele mostra o que aconteceu nos dados; não projeta o futuro.</li>
+  </ul>
+
+  <h2>1.3 De onde vêm os dados</h2>
+  <p>Os dados são pedidos reais de um marketplace brasileiro, de setembro de 2016 a outubro de 2018:
+    cerca de 99 mil pedidos, com clientes, vendedores, produtos, pagamentos, entregas e avaliações.</p>
+  <div class="nota"><b>Período confiável: janeiro de 2017 a agosto de 2018</b>
+    As pontas da base estão incompletas (2016 tem cerca de 330 pedidos; setembro e outubro de 2018,
+    só 20). Por isso, quando a pergunta não cita período, o assistente usa jan/2017 a ago/2018, e
+    "hoje", para o assistente, é <b>31/08/2018</b>: "último mês" quer dizer agosto de 2018.</div>
+  <p>As vendas consideram apenas <b>pedidos entregues</b>, e a receita é o valor dos produtos
+    <b>sem o frete</b>. Essas e outras regras estão no dicionário de métricas (capítulo 4), e o
+    assistente segue sempre as mesmas.</p>
+</section>
+
+<!-- ============================== 2 ============================== -->
+<section class="capitulo">
+  <h1>2. Primeiros passos</h1>
+
+  <h2>2.1 Acessando o chat</h2>
+  <p>Abra o navegador (Chrome, Edge ou Firefox) no endereço informado pela equipe técnica. Na
+    instalação padrão, é:</p>
+  <pre>http://localhost:8001</pre>
+  <p>Não é preciso login nem instalar nada. Se a página não abrir, veja o capítulo 7.</p>
+
+  <h2>2.2 A tela do chat</h2>
+  <p>Ao abrir, o assistente se apresenta. A saudação acompanha o horário de Brasília (bom dia,
+    boa tarde ou boa noite).</p>
+  <div class="chat">
+    <div class="barra"><span><span class="rotulo">1</span>&#9998;</span><span>Readme <span class="rotulo">2</span></span></div>
+    <div class="bot"><div class="icone"></div><div class="texto">
+      <p>Olá, boa tarde! Sou o Assistente de Dados da Vortex Marketplace e estou aqui para ajudar você
+        a consultar indicadores e informações do negócio. Como posso ajudar?</p>
+      <p>Para começar uma nova conversa, use <code>/nova</code>. Para apagar esta conversa, use <code>/limpar</code>.</p>
+    </div></div>
+    <div class="entrada"><span class="rotulo">3</span>Type your message here...</div>
+  </div>
+  <p class="legenda"><span class="rotulo">1</span> botão de nova conversa (lápis) &nbsp;
+    <span class="rotulo">2</span> Readme: informações do projeto &nbsp;
+    <span class="rotulo">3</span> caixa de mensagem: escreva a pergunta e tecle Enter</p>
+  <div class="nota"><b>Textos em inglês na tela</b>
+    Alguns textos fixos da ferramenta de chat aparecem em inglês, como "Type your message here..."
+    (escreva sua mensagem) e o aviso de confirmação "Create New Chat" (criar nova conversa).
+    As respostas do assistente são sempre em português.</div>
+
+  <h2>2.3 Sua primeira pergunta</h2>
+  <p>Digite na caixa de mensagem e tecle <b>Enter</b>. Enquanto o assistente trabalha, aparece
+    <i>"Consultando o sistema multiagente..."</i>. Perguntas simples levam poucos segundos; perguntas
+    com lista ou comparação podem levar de 10 a 20 segundos.</p>
+  <div class="chat">
+    <div class="usuario"><span>Qual foi a receita de 2017?</span></div>
+    <div class="bot"><div class="icone"></div><div class="texto">
+      <p>Receita: R$ 5.962.902,01.<br>
+      Período considerado: 2017, de 2017-01-01 a 2017-12-31.<br>
+      Fonte: Receita.</p>
+    </div></div>
+  </div>
+  <p class="legenda">Resposta real do sistema, em cerca de 2 a 4 segundos.</p>
+</section>
+
+<!-- ============================== 3 ============================== -->
+<section class="capitulo">
+  <h1>3. Como fazer boas perguntas</h1>
+
+  <h2>3.1 Tipos de pergunta</h2>
+  <p>O assistente identifica sozinho o tipo de pergunta. Não é preciso marcar nada.</p>
+  <table>
+    <tr><th style="width:22%">Tipo</th><th style="width:38%">Exemplo</th><th>O que o assistente faz</th></tr>
+    <tr><td><b>Dado</b></td><td>"Qual foi a receita de 2017?"</td><td>Consulta o banco e devolve o número.</td></tr>
+    <tr><td><b>Definição</b></td><td>"O que é ticket médio?"</td><td>Explica a métrica pelo dicionário oficial, sem consultar o banco.</td></tr>
+    <tr><td><b>Definição e dado</b></td><td>"O que é churn e qual foi o churn de clientes do último trimestre?"</td><td>Explica e traz o número na mesma resposta.</td></tr>
+    <tr><td><b>Pergunta vaga</b></td><td>"E aí, como estamos?"</td><td>Pede para você detalhar o que quer saber.</td></tr>
+    <tr><td><b>Fora do negócio</b></td><td>"Me passa a receita de um bolo de chocolate"</td><td>Recusa com educação e lembra que responde só sobre o negócio.</td></tr>
+  </table>
+
+  <h2>3.2 Período</h2>
+  <p>Sempre que puder, diga o período. O assistente entende estas formas:</p>
+  <table>
+    <tr><th style="width:42%">Você escreve</th><th>Período usado</th></tr>
+    <tr><td>"em 2017", "ano passado"</td><td>01/01/2017 a 31/12/2017</td></tr>
+    <tr><td>"em 2018", "este ano"</td><td>01/01/2018 a 31/08/2018 (os dados vão até agosto)</td></tr>
+    <tr><td>"em agosto de 2018"</td><td>01/08/2018 a 31/08/2018 (vale qualquer mês e ano)</td></tr>
+    <tr><td>"último mês", "mês passado"</td><td>01/08/2018 a 31/08/2018</td></tr>
+    <tr><td>"último trimestre", "últimos 3 meses"</td><td>01/06/2018 a 31/08/2018</td></tr>
+    <tr><td>"último semestre", "últimos 6 meses"</td><td>01/03/2018 a 31/08/2018</td></tr>
+    <tr><td>"últimos 12 meses"</td><td>01/09/2017 a 31/08/2018</td></tr>
+    <tr><td>nenhum período</td><td>01/01/2017 a 31/08/2018 (período confiável inteiro)</td></tr>
+  </table>
+  <p>Comparações ("2018 em relação a 2017") também funcionam. Nesse caso, o assistente compara os
+    mesmos meses de cada ano (janeiro a agosto), para não mostrar uma queda falsa só porque 2018
+    termina em agosto.</p>
+  <div class="atencao"><b>2016 tem poucos dados</b>
+    Perguntas sobre 2016 são respondidas, mas com o aviso de que o volume (cerca de 330 pedidos)
+    não é representativo.</div>
+
+  <h2>3.3 Recortes (por região, por mês...)</h2>
+  <p>Para ver o resultado separado em grupos, use "por": <i>por região, por estado, por cidade,
+    por categoria, por forma de pagamento, por vendedor, por mês, por trimestre, por ano</i>.
+    Sem "por", a resposta é um total só.</p>
+  <p>As regiões são <b>Norte, Nordeste, Centro-Oeste, Sul e Sudeste</b>. "Vendas por região" usa a
+    região do <b>cliente</b>; para usar a do vendedor, diga "região do vendedor".</p>
+
+  <h2>3.4 Dicas práticas</h2>
+  <div class="duas">
+    <div class="dica"><b>Funciona bem</b>
+      "Qual foi o ticket médio por forma de pagamento no último trimestre?"<br>
+      "Quantos pedidos foram entregues no último mês no Nordeste?"<br>
+      "Quais as 5 categorias com maior receita em 2018?"</div>
+    <div class="atencao"><b>Evite</b>
+      "Como estão as vendas?" (vago: qual métrica? qual período?)<br>
+      "Me mostra tudo de 2018" (amplo demais)<br>
+      Várias perguntas numa mensagem só: faça uma de cada vez.</div>
+  </div>
+  <ul>
+    <li><b>Uma métrica por pergunta.</b> Para comparar métricas, pergunte uma e continue com "E o ticket médio?".</li>
+    <li><b>Use os nomes do dicionário</b> (capítulo 4). Sinônimos comuns também funcionam: "faturamento" é receita, "OTD" é entregas no prazo, "CSAT" é nota média.</li>
+    <li><b>Peça rankings com limite:</b> "as 10 cidades com mais pedidos" responde melhor que "todas as cidades".</li>
+  </ul>
+</section>
+
+<!-- ============================== 4 ============================== -->
+<section class="capitulo">
+  <h1>4. O que dá para consultar</h1>
+
+  <h2>4.1 Métricas disponíveis</h2>
+  <p>Estas são as métricas oficiais do dicionário da empresa. O assistente sempre usa estas
+    definições, e todas consideram só pedidos entregues, salvo quando indicado.</p>
+  <table>
+    <tr><th style="width:28%">Métrica</th><th>Definição</th><th style="width:24%">Também entende</th></tr>
+    <tr><td><b>Receita</b></td><td>Soma do valor dos itens vendidos, sem frete.</td><td>faturamento, vendas, GMV</td></tr>
+    <tr><td><b>Número de pedidos</b></td><td>Quantidade de pedidos entregues no período.</td><td>volume de pedidos</td></tr>
+    <tr><td><b>Ticket médio</b></td><td>Receita média por pedido, sem frete.</td><td>valor médio do pedido, AOV</td></tr>
+    <tr><td><b>Itens por pedido</b></td><td>Média de itens em cada pedido.</td><td>tamanho da cesta</td></tr>
+    <tr><td><b>Percentual do frete</b></td><td>Quanto o frete representa sobre a receita de produtos.</td><td>peso do frete</td></tr>
+    <tr><td><b>Clientes únicos</b></td><td>Pessoas distintas com pedido entregue no período.</td><td>clientes ativos, compradores</td></tr>
+    <tr><td><b>Taxa de recompra</b></td><td>Percentual de clientes com 2 ou mais pedidos no período.</td><td>clientes recorrentes</td></tr>
+    <tr><td><b>Churn de clientes</b></td><td>Dos clientes que compraram nos 6 meses anteriores ao período, o percentual que não comprou no período.</td><td>churn, perda de clientes</td></tr>
+    <tr><td><b>Churn de vendedores</b></td><td>Dos vendedores que venderam nos 6 meses anteriores, o percentual que não vendeu no período.</td><td>vendedores inativos</td></tr>
+    <tr><td><b>Tempo médio de entrega</b></td><td>Média de dias entre a compra e a entrega.</td><td>prazo de entrega, lead time</td></tr>
+    <tr><td><b>Entregas no prazo</b></td><td>Percentual de pedidos entregues até a data prometida.</td><td>OTD, pontualidade</td></tr>
+    <tr><td><b>Atraso médio</b></td><td>Média de dias de atraso, só entre os pedidos atrasados.</td><td>dias de atraso</td></tr>
+    <tr><td><b>Nota média de avaliação</b></td><td>Média das notas de 1 a 5 dadas pelos clientes.</td><td>satisfação, CSAT</td></tr>
+    <tr><td><b>Avaliações positivas e negativas</b></td><td>Positivas: notas 4 e 5. Negativas: notas 1 e 2.</td><td>% satisfeitos</td></tr>
+    <tr><td><b>Taxa de cancelamento</b></td><td>Pedidos cancelados ou indisponíveis sobre todos os pedidos feitos.</td><td>cancelamentos</td></tr>
+    <tr><td><b>Vendedores ativos</b></td><td>Vendedores com pelo menos uma venda entregue no período.</td><td>sellers ativos</td></tr>
+    <tr><td><b>Receita por vendedor</b></td><td>Receita dividida pelo número de vendedores ativos.</td><td>produtividade do vendedor</td></tr>
+  </table>
+  <div class="nota"><b>Churn alto é normal nesta base</b>
+    O churn de clientes costuma ficar entre 97% e 99%, porque a maioria dos clientes compra uma
+    vez só. É uma característica do negócio, não um erro de cálculo.</div>
+
+  <h2>4.2 Dados e métricas que não existem na base</h2>
+  <p>Quando você pede algo que não existe, o assistente avisa em vez de inventar um valor.</p>
+  <table>
+    <tr><th style="width:38%">Se você pedir</th><th>Por que não existe</th><th style="width:30%">O que dá para usar</th></tr>
+    <tr><td>Margem, lucro, CMV, ROI, CAC</td><td>A base não tem custo de produto, comissões nem despesas.</td><td>receita, ticket médio, % do frete</td></tr>
+    <tr><td>Estoque, metas, marketing</td><td>Não fazem parte da base.</td><td>número de pedidos, vendedores ativos</td></tr>
+    <tr><td>CPF, CNPJ, nome de cliente ou vendedor</td><td>A base usa só identificadores internos, por privacidade.</td><td>cidade, estado e região</td></tr>
+    <tr><td>Telefone, e-mail, endereço completo</td><td>Dados de contato não existem.</td><td>prefixo do CEP, cidade e estado</td></tr>
+    <tr><td>Idade, sexo, renda</td><td>Não há perfil pessoal.</td><td>cidade, estado e região</td></tr>
+    <tr><td>Nome do produto</td><td>Só existe a categoria.</td><td>categoria do produto</td></tr>
+  </table>
+  <div class="nota"><b>Pedidos de dados pessoais podem ser recusados direto</b>
+    Algumas perguntas sobre dados pessoais, como "Qual o CPF dos clientes que mais compraram?",
+    são tratadas como fora do escopo e recebem só a recusa, sem a sugestão de alternativa. Nesse
+    caso, use a coluna "O que dá para usar" da tabela acima.</div>
+</section>
+
+<!-- ============================== 5 ============================== -->
+<section class="capitulo">
+  <h1>5. Entendendo a resposta</h1>
+
+  <h2>5.1 As partes de uma resposta</h2>
+  <p>Respostas de um número só seguem sempre o mesmo formato:</p>
+  <div class="chat">
+    <div class="bot"><div class="icone"></div><div class="texto">
+      <p><span class="rotulo">1</span>Receita: R$ 7.218.125,12.<br>
+      <span class="rotulo">2</span>Período considerado: 2018 (jan a ago, os dados vão até agosto), de 2018-01-01 a 2018-08-31.<br>
+      <span class="rotulo">3</span>Fonte: Receita.</p>
+    </div></div>
+  </div>
+  <table>
+    <tr><th style="width:6%">#</th><th style="width:24%">Parte</th><th>Para que serve</th></tr>
+    <tr><td>1</td><td>O valor</td><td>No padrão brasileiro: R$, ponto no milhar e vírgula nos centavos.</td></tr>
+    <tr><td>2</td><td>Período considerado</td><td>As datas exatas usadas. Confira sempre: se você não citou período, aparece o padrão (jan/2017 a ago/2018).</td></tr>
+    <tr><td>3</td><td>Fonte</td><td>A métrica ou regra do dicionário usada no cálculo.</td></tr>
+  </table>
+
+  <h2>5.2 Fontes</h2>
+  <p>Abaixo da resposta aparecem links pequenos <i>"Fonte 1", "Fonte 2", "Fonte 3"</i>. Ao clicar,
+    abre um painel lateral com os trechos do dicionário consultados e o grau de semelhança com a
+    pergunta. Serve para conferir de onde veio a definição usada; não é preciso abrir no dia a dia.</p>
+
+  <h2>5.3 Respostas em lista</h2>
+  <p>Quando a pergunta pede um recorte, a resposta vem em lista. Exemplo real:</p>
+  <div class="chat">
+    <div class="usuario"><span>Qual a receita por região do cliente em 2018?</span></div>
+    <div class="bot"><div class="icone"></div><div class="texto">
+      <p>De 2018-01-01 a 2018-08-31, a receita por região do cliente foi:</p>
+      <p>- Sudeste: 4.786.465,60<br>- Sul: 1.033.729,07<br>- Nordeste: 785.140,40<br>
+        - Centro-Oeste: 451.261,13<br>- Norte: 161.528,92</p>
+      <p>(fonte: Região)</p>
+    </div></div>
+  </div>
+  <div class="nota"><b>Todo número é conferido</b>
+    Antes de mostrar uma resposta escrita pela inteligência artificial, o sistema confere se cada
+    número do texto existe no resultado do banco. Se aparecer um número que não está lá, a resposta
+    é refeita; se o erro se repetir, o sistema mostra o resultado em formato padrão, sem texto livre.</div>
+</section>
+
+<!-- ============================== 6 ============================== -->
+<section class="capitulo">
+  <h1>6. Conversas e memória</h1>
+
+  <h2>6.1 Continuando uma pergunta</h2>
+  <p>O assistente lembra das últimas perguntas da conversa. Assim, você pode mudar só uma parte da
+    pergunta anterior, sem repetir tudo:</p>
+  <div class="chat">
+    <div class="usuario"><span>Qual foi a receita de 2017?</span></div>
+    <div class="bot"><div class="icone"></div><div class="texto"><p>Receita: R$ 5.962.902,01. ...</p></div></div>
+    <div class="usuario"><span>E no Sudeste?</span></div>
+    <div class="bot"><div class="icone"></div><div class="texto">
+      <p><em>Entendi como: Qual foi a receita de 2017 no Sudeste?</em></p>
+      <p>Receita: R$ 3.836.545,92. ...</p></div></div>
+    <div class="usuario"><span>E em 2018?</span></div>
+    <div class="bot"><div class="icone"></div><div class="texto">
+      <p><em>Entendi como: Qual foi a receita no Sudeste em 2018?</em></p>
+      <p>Receita: R$ 4.786.465,60. ...</p></div></div>
+  </div>
+  <p>Repare que, na terceira pergunta, o assistente manteve o Sudeste e trocou só o ano.</p>
+  <table>
+    <tr><th style="width:36%">Você escreve</th><th>O assistente entende</th></tr>
+    <tr><td>"E no Sul?", "E no Nordeste?"</td><td>Troca a região da pergunta anterior.</td></tr>
+    <tr><td>"E em 2018?", "E no último trimestre?"</td><td>Troca o período.</td></tr>
+    <tr><td>"Agora por categoria", "E por mês?"</td><td>Pede a mesma métrica separada em grupos.</td></tr>
+    <tr><td>"E o ticket médio?"</td><td>Troca a métrica, mantendo período e região.</td></tr>
+    <tr><td>"E qual a definição disso?"</td><td>Usa a conversa para saber o que é "isso".</td></tr>
+    <tr><td>Uma pergunta completa sobre outro assunto</td><td>Trata como pergunta nova, sem misturar com a anterior.</td></tr>
+  </table>
+
+  <h2>6.2 "Entendi como"</h2>
+  <p>Quando o assistente completa a sua pergunta com base na conversa, a resposta começa com
+    <i>"Entendi como: ..."</i>, mostrando a pergunta completa que ele respondeu. <b>Leia essa linha:</b>
+    se ele entendeu errado, escreva a pergunta completa de novo.</p>
+
+  <h2>6.3 Nova conversa e apagar conversa</h2>
+  <table>
+    <tr><th style="width:26%">Ação</th><th style="width:30%">Como fazer</th><th>O que acontece</th></tr>
+    <tr><td><b>Começar outra conversa</b></td><td>Escreva <code>/nova</code> e tecle Enter</td><td>As perguntas anteriores deixam de entrar no contexto. A conversa anterior continua salva.</td></tr>
+    <tr><td><b>Começar outra conversa</b> (pelo botão)</td><td>Clique no lápis, no canto de cima à esquerda, e confirme em "Confirm"</td><td>Igual ao <code>/nova</code>: limpa a tela e começa uma conversa nova.</td></tr>
+    <tr><td><b>Apagar esta conversa</b></td><td>Escreva <code>/limpar</code> e tecle Enter</td><td>A conversa atual é apagada do sistema e uma nova começa.</td></tr>
+  </table>
+  <div class="dica"><b>Quando começar uma conversa nova?</b>
+    Ao mudar de assunto por completo (por exemplo, de vendas para entregas). Assim, uma
+    continuação curta como "E no Sul?" não é ligada, por engano, a uma pergunta antiga.</div>
+
+  <h2>6.4 Limites da memória</h2>
+  <ul>
+    <li>O assistente usa as <b>3 últimas perguntas</b> da conversa para entender continuações.
+      Para retomar algo mais antigo, escreva a pergunta completa.</li>
+    <li>Cada aba do navegador é uma conversa separada. Recarregar a página começa uma conversa nova.</li>
+    <li>A memória serve para entender a pergunta, não para guardar resultados: o número é sempre
+      consultado de novo no banco.</li>
+  </ul>
+</section>
+
+<!-- ============================== 7 ============================== -->
+<section class="capitulo">
+  <h1>7. Mensagens do sistema e o que fazer</h1>
+  <table>
+    <tr><th style="width:42%">Mensagem</th><th style="width:25%">O que significa</th><th>O que fazer</th></tr>
+    <tr><td>"A sua pergunta está muito genérica..."</td><td>O assistente não soube qual métrica ou período você quer.</td><td>Reescreva com a métrica e o período (capítulo 3).</td></tr>
+    <tr><td>"Este assistente responde apenas perguntas sobre os dados e métricas do negócio..."</td><td>A pergunta foi entendida como fora do negócio.</td><td>Se era sobre o negócio, reescreva citando a métrica.</td></tr>
+    <tr><td>Aviso de que o dado não existe na base (custo, CPF, telefone...)</td><td>A informação não faz parte dos dados.</td><td>Use a alternativa sugerida na resposta (capítulo 4.2).</td></tr>
+    <tr><td>"Não foi possível acessar o banco de dados agora. Tente de novo em alguns minutos."</td><td>O banco está fora do ar ou com problema de acesso.</td><td>Aguarde alguns minutos. Se continuar, avise a equipe técnica.</td></tr>
+    <tr><td>"Não foi possível completar a consulta no momento - provável instabilidade pontual da API..."</td><td>O serviço de inteligência artificial teve uma falha passageira.</td><td>Envie a mesma pergunta de novo após alguns instantes.</td></tr>
+    <tr><td>"A API demorou demais para responder (timeout)..."</td><td>A consulta passou de 2 minutos.</td><td>Tente de novo; se repetir, faça uma pergunta mais específica.</td></tr>
+    <tr><td>"Não foi possível gerar a resposta: o resultado foi grande demais para narrar..."</td><td>O resultado ficou grande demais para o texto da resposta.</td><td>Peça menos itens ("as 10 maiores") ou filtre por região ou período. Às vezes, só repetir a pergunta resolve.</td></tr>
+    <tr><td>"Não foi possível conectar à API..."</td><td>O serviço por trás do chat não está rodando.</td><td>Avise a equipe técnica (capítulo 9.1).</td></tr>
+    <tr><td>"Não consegui criar a conversa na API: cada pergunta vai ser tratada sozinha, sem memória."</td><td>O chat funciona, mas sem lembrar das perguntas anteriores.</td><td>Escreva perguntas completas. Recarregue a página mais tarde.</td></tr>
+    <tr><td>A página http://localhost:8001 não abre</td><td>O chat não está rodando nesta máquina.</td><td>Avise a equipe técnica (capítulo 9.1).</td></tr>
+  </table>
+  <div class="atencao"><b>Desconfie e confira</b>
+    O assistente usa inteligência artificial para entender perguntas e montar consultas. Ele tem
+    várias conferências automáticas, mas pode errar, principalmente em perguntas complexas. Para
+    números que vão embasar decisões, confira na resposta o período, a região e o recorte, e, se
+    algo parecer estranho, refaça a pergunta de forma completa ou peça ajuda à equipe técnica.</div>
+</section>
+
+<!-- ============================== 8 ============================== -->
+<section class="capitulo">
+  <h1>8. Como funciona por dentro: o fluxo dos agentes</h1>
+  <p>Este capítulo documenta o caminho que uma pergunta percorre. Não é necessário para usar o
+    chat, mas ajuda a entender as respostas e o motivo de cada regra.</p>
+
+  <h2>8.1 Visão geral</h2>
+  <p>O assistente não é uma única inteligência artificial que faz tudo. É um <b>sistema multiagente</b>:
+    cinco agentes especializados, mais uma etapa de memória, ligados num fluxo (um "grafo"). Cada
+    agente faz uma parte do trabalho e passa o resultado adiante. Regras fixas do negócio, como
+    datas e formato dos números, ficam em <b>skills</b>: código que decide sem depender da IA.</p>
+
+  <div class="fluxo">
+  <svg viewBox="0 0 700 690" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+    <defs>
+      <marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker>
+      <marker id="v" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c05621"/></marker>
+    </defs>
+    <style>
+      .c { fill: #eaf2fa; stroke: #0f3d5e; stroke-width: 1.5; }
+      .m { fill: #edf7f0; stroke: #2f855a; stroke-width: 1.5; }
+      .e { fill: #0f3d5e; }
+      .t { font-size: 15px; font-weight: 700; fill: #0f3d5e; }
+      .te { font-size: 14px; font-weight: 700; fill: #fff; }
+      .d { font-size: 11.5px; fill: #374151; }
+      .sk { font-size: 11px; fill: #2f855a; font-style: italic; }
+      .r { font-size: 11px; fill: #475569; }
+      .rv { font-size: 11px; fill: #c05621; font-weight: 600; }
+      .l { stroke: #475569; stroke-width: 1.5; fill: none; }
+      .lv { stroke: #c05621; stroke-width: 1.5; fill: none; stroke-dasharray: 5 3; }
+    </style>
+
+    <rect class="e" x="200" y="8" width="300" height="38" rx="19"/>
+    <text class="te" x="350" y="32" text-anchor="middle">Pergunta do gestor (chat ou API)</text>
+    <path class="l" d="M350,46 V66" marker-end="url(#s)"/>
+
+    <rect class="m" x="200" y="68" width="300" height="62" rx="8"/>
+    <text class="t" x="350" y="90" text-anchor="middle" fill="#2f855a" style="fill:#2f855a">Memória</text>
+    <text class="d" x="350" y="106" text-anchor="middle">completa continuações com a conversa</text>
+    <text class="sk" x="350" y="122" text-anchor="middle">skill continuidade</text>
+    <path class="l" d="M350,130 V150" marker-end="url(#s)"/>
+
+    <rect class="c" x="200" y="152" width="300" height="62" rx="8"/>
+    <text class="t" x="350" y="174" text-anchor="middle">1. Orquestrador</text>
+    <text class="d" x="350" y="190" text-anchor="middle">classifica: dado, definição, ambas,</text>
+    <text class="d" x="350" y="205" text-anchor="middle">esclarecimento ou fora de escopo</text>
+    <path class="l" d="M350,214 V246" marker-end="url(#s)"/>
+    <text class="r" x="358" y="235">dado, definição ou ambas</text>
+
+    <rect class="c" x="200" y="248" width="300" height="62" rx="8"/>
+    <text class="t" x="350" y="270" text-anchor="middle">2. Semântico / RAG</text>
+    <text class="d" x="350" y="286" text-anchor="middle">busca as definições no dicionário</text>
+    <text class="sk" x="350" y="302" text-anchor="middle">skills campo_existe, metrica_indisponivel</text>
+    <path class="l" d="M350,310 V342" marker-end="url(#s)"/>
+    <text class="r" x="358" y="331">precisa de dado</text>
+
+    <rect class="c" x="200" y="344" width="300" height="62" rx="8"/>
+    <text class="t" x="350" y="366" text-anchor="middle">3. Gerador de SQL</text>
+    <text class="d" x="350" y="382" text-anchor="middle">escreve a consulta ao banco</text>
+    <text class="sk" x="350" y="398" text-anchor="middle">skills periodo, recorte, consulta_pronta</text>
+    <path class="l" d="M350,406 V438" marker-end="url(#s)"/>
+
+    <rect class="c" x="200" y="440" width="300" height="62" rx="8"/>
+    <text class="t" x="350" y="462" text-anchor="middle">4. Validador e Segurança</text>
+    <text class="d" x="350" y="478" text-anchor="middle">só leitura, tabelas, datas e filtros</text>
+    <text class="sk" x="350" y="494" text-anchor="middle">checagem de período, skill filtros</text>
+    <path class="l" d="M350,502 V534" marker-end="url(#s)"/>
+    <text class="r" x="358" y="523">aprovado</text>
+
+    <rect class="c" x="200" y="536" width="300" height="62" rx="8"/>
+    <text class="t" x="350" y="558" text-anchor="middle">5. Execução e Resposta</text>
+    <text class="d" x="350" y="574" text-anchor="middle">roda a consulta e escreve a resposta</text>
+    <text class="sk" x="350" y="590" text-anchor="middle">skills resposta_simples, conferencia</text>
+    <path class="l" d="M350,598 V630" marker-end="url(#s)"/>
+
+    <rect class="e" x="200" y="632" width="300" height="38" rx="19"/>
+    <text class="te" x="350" y="656" text-anchor="middle">Resposta ao gestor</text>
+
+    <!-- atalhos para a resposta -->
+    <path class="l" d="M500,183 H600 V567 H502" marker-end="url(#s)"/>
+    <text class="r" x="608" y="200">esclarecimento</text>
+    <text class="r" x="608" y="214">ou fora de escopo</text>
+    <path class="l" d="M500,279 H600"/>
+    <text class="r" x="608" y="282">definição, ou dado</text>
+    <text class="r" x="608" y="296">que não existe</text>
+    <text class="r" x="608" y="310">na base</text>
+
+    <!-- loop de correção -->
+    <path class="lv" d="M200,471 H182 V375 H198" marker-end="url(#v)"/>
+    <text class="rv" x="150" y="418" text-anchor="end">reprovado:</text>
+    <text class="rv" x="150" y="432" text-anchor="end">volta com o motivo</text>
+    <text class="rv" x="150" y="446" text-anchor="end">(até 3 tentativas)</text>
+    <path class="lv" d="M200,567 H162 V390 H198" marker-end="url(#v)"/>
+    <text class="rv" x="150" y="585" text-anchor="end">erro ao executar:</text>
+    <text class="rv" x="150" y="599" text-anchor="end">volta com o erro</text>
+  </svg>
+  </div>
+  <p class="legenda">Azul: agentes. Verde: memória e skills (regras fixas, sem IA). Laranja tracejado:
+    loop de correção.</p>
+</section>
+
+<section class="capitulo">
+  <h2 style="margin-top:0">8.2 Os agentes, um a um</h2>
+  <table>
+    <tr><th style="width:19%">Etapa</th><th style="width:21%">Recebe</th><th>O que faz</th><th style="width:15%">Usa IA?</th></tr>
+    <tr><td><b>Memória</b></td><td>A pergunta e as 3 últimas da conversa</td><td>Se a pergunta é uma continuação ("E no Sudeste?"), reescreve como pergunta completa. Pergunta nova passa sem mudança.</td><td>Só em referências como "disso"; o resto é regra</td></tr>
+    <tr><td><b>1. Orquestrador</b></td><td>A pergunta completa</td><td>Classifica em dado, definição, ambas, esclarecimento ou fora de escopo, e decide o caminho. Não busca nem responde nada.</td><td>Sim</td></tr>
+    <tr><td><b>2. Semântico / RAG</b></td><td>A pergunta e a intenção</td><td>Busca no dicionário semântico (métricas, regras, tabelas e exemplos de SQL) os 3 trechos mais parecidos com a pergunta. Detecta pedidos de dados que não existem.</td><td>Só para a busca por semelhança (embeddings)</td></tr>
+    <tr><td><b>3. Gerador de SQL</b></td><td>Pergunta, trechos do dicionário, período e recorte</td><td>Escreve a consulta SQL. Em perguntas simples sobre uma métrica do dicionário, usa a consulta pronta, sem IA.</td><td>Sim, exceto na consulta pronta</td></tr>
+    <tr><td><b>4. Validador</b></td><td>A consulta SQL</td><td>Confere, por código, se a consulta só lê dados, usa só as tabelas do negócio, usa as datas certas e não tem filtros que a pergunta não pediu. Se reprovar, devolve ao Gerador com o motivo.</td><td>Não</td></tr>
+    <tr><td><b>5. Execução e Resposta</b></td><td>Consulta aprovada ou trechos do dicionário</td><td>Roda a consulta com um usuário que só tem permissão de leitura, formata os números no padrão brasileiro e escreve a resposta. Confere se todo número do texto existe no resultado.</td><td>Sim, exceto em resultado de um número só</td></tr>
+  </table>
+
+  <h2>8.3 As skills</h2>
+  <p>Cada skill nasceu de um erro real observado nos testes. Elas tiram da IA decisões que devem ser
+    sempre iguais.</p>
+  <table>
+    <tr><th style="width:24%">Skill</th><th style="width:18%">Etapa</th><th>O que garante</th></tr>
+    <tr><td><code>continuidade</code></td><td>Memória</td><td>"E no Sudeste?" vira pergunta completa usando a conversa.</td></tr>
+    <tr><td><code>campo_existe</code></td><td>Semântico</td><td>Pedido de CPF, CNPJ, telefone etc. recebe aviso e alternativa, sem consulta.</td></tr>
+    <tr><td><code>metrica_indisponivel</code></td><td>Semântico</td><td>Margem, lucro, CMV e ROI recebem explicação, sem consulta.</td></tr>
+    <tr><td><code>periodo</code></td><td>Gerador</td><td>As datas vêm de regra fixa (tabela do capítulo 3.2), não da IA.</td></tr>
+    <tr><td><code>recorte</code></td><td>Gerador</td><td>Total quando a pergunta não tem "por"; agrupado quando tem.</td></tr>
+    <tr><td><code>consulta_pronta</code></td><td>Gerador</td><td>Pergunta simples usa a consulta oficial do dicionário, sem IA.</td></tr>
+    <tr><td>checagem de período</td><td>Validador</td><td>Reprova a consulta que não usa as datas definidas pela skill de período.</td></tr>
+    <tr><td><code>filtros</code></td><td>Validador</td><td>Reprova filtros que a pergunta não pediu (ex.: uma região copiada de outro exemplo) e região pedida que ficou fora da consulta.</td></tr>
+    <tr><td><code>resposta_simples</code></td><td>Resposta</td><td>Resultado de um valor só vira frase montada por código, sem IA.</td></tr>
+    <tr><td><code>conferencia</code></td><td>Resposta</td><td>Todo número do texto precisa estar no resultado do banco.</td></tr>
+  </table>
+
+  <h2>8.4 O loop de correção</h2>
+  <p>Se o Validador reprova a consulta, ou se o banco devolve erro ao executá-la, o motivo volta
+    para o Gerador de SQL, que escreve uma nova versão. São até <b>3 tentativas</b>. Se as três
+    falharem, o assistente informa que não conseguiu responder, em vez de mostrar um número
+    duvidoso.</p>
+  <p>Falha de conexão com o banco (banco fora do ar) é diferente: não adianta reescrever a
+    consulta, então o assistente encerra na hora com a mensagem "Não foi possível acessar o banco
+    de dados agora".</p>
+</section>
+
+<section class="capitulo">
+  <h2 style="margin-top:0">8.5 Exemplos reais, passo a passo</h2>
+  <p>Cada pergunta gera um histórico com os passos percorridos. Os históricos abaixo foram
+    gerados pelo sistema, sem edição (em <span style="color:#1e4e79">azul</span> os agentes, em
+    <span style="color:#2f855a">verde</span> as skills).</p>
+
+  <h3>Pergunta simples: "Qual foi a receita de 2017?" (cerca de 2 a 4 segundos)</h3>
+  <div class="historico">
+    <div class="agente">orquestrador: classificou a intencao como 'dado'</div>
+    <div class="agente">semantico_rag: buscou 3 trecho(s) de contexto</div>
+    <div class="skill">skill periodo: 2017-01-01 a 2017-12-31 (pergunta)</div>
+    <div class="skill">skill recorte: total (uma linha)</div>
+    <div class="skill">skill consulta_pronta: Receita, sem LLM</div>
+    <div class="agente">validador: SQL aprovado</div>
+    <div class="agente">execucao_resposta: SQL executado, 1 linha(s)</div>
+    <div class="skill">skill resposta_simples: resposta montada sem LLM</div>
+    <div class="agente">execucao_resposta: resposta final gerada</div>
+  </div>
+  <p>Só o Orquestrador usou IA. A consulta veio pronta do dicionário e a frase foi montada por código.</p>
+
+  <h3>Pergunta com recorte: "Qual a receita por região do cliente em 2018?" (cerca de 15 segundos)</h3>
+  <div class="historico">
+    <div class="agente">orquestrador: classificou a intencao como 'dado'</div>
+    <div class="agente">semantico_rag: buscou 3 trecho(s) de contexto</div>
+    <div class="skill">skill periodo: 2018-01-01 a 2018-08-31 (pergunta)</div>
+    <div class="skill">skill recorte: grupo (região)</div>
+    <div class="agente">gerador_sql: gerou SQL (tentativa 1)</div>
+    <div class="agente">validador: SQL aprovado</div>
+    <div class="agente">execucao_resposta: SQL executado, 5 linha(s)</div>
+    <div class="skill">skill conferencia: ok</div>
+    <div class="agente">execucao_resposta: resposta final gerada</div>
+  </div>
+  <p>Aqui a IA escreveu a consulta e o texto da resposta, e a conferência confirmou que os 5 valores
+    do texto estão no resultado do banco.</p>
+
+  <h3>Continuação: "E em 2018?" depois de "Qual foi a receita de 2017 no Sudeste?"</h3>
+  <div class="historico">
+    <div class="skill">skill continuidade: "E em 2018?" -&gt; "Qual foi a receita no Sudeste em 2018?" (regra)</div>
+    <div class="agente">orquestrador: classificou a intencao como 'dado'</div>
+    <div class="agente">semantico_rag: buscou 3 trecho(s) de contexto</div>
+    <div class="skill">skill periodo: 2018-01-01 a 2018-08-31 (pergunta)</div>
+    <div class="skill">skill recorte: total (uma linha)</div>
+    <div class="agente">gerador_sql: gerou SQL (tentativa 1)</div>
+    <div class="agente">validador: SQL aprovado</div>
+    <div class="agente">execucao_resposta: SQL executado, 1 linha(s)</div>
+    <div class="skill">skill resposta_simples: resposta montada sem LLM</div>
+    <div class="agente">execucao_resposta: resposta final gerada</div>
+  </div>
+  <p>A memória trocou o ano e manteve o Sudeste, por regra. Daí em diante, o fluxo é o mesmo de uma
+    pergunta escrita por inteiro. Resultado: R$ 4.786.465,60.</p>
+
+  <h3>Definição: "O que é ticket médio?" (cerca de 4 segundos)</h3>
+  <div class="historico">
+    <div class="agente">orquestrador: classificou a intencao como 'definicao'</div>
+    <div class="agente">semantico_rag: buscou 3 trecho(s) de contexto</div>
+    <div class="skill">skill conferencia: ok</div>
+    <div class="agente">execucao_resposta: resposta final gerada</div>
+  </div>
+  <p>Definições não passam pelo Gerador nem pelo banco: a resposta vem do dicionário.</p>
+
+  <h2>8.6 Segurança</h2>
+  <ul>
+    <li><b>Duas barreiras contra alteração de dados:</b> o Validador recusa qualquer comando que não
+      seja leitura, e o banco executa as consultas com o usuário <code>agente_leitura</code>, que só
+      tem permissão de leitura nas tabelas do negócio.</li>
+    <li><b>Conversas separadas dos dados:</b> as conversas ficam em outra área do banco (schema
+      <code>chat</code>), que o usuário dos agentes não consegue ler.</li>
+    <li><b>Sem detalhes técnicos na tela:</b> erros de conexão mostram uma mensagem genérica; o
+      endereço e a porta do banco ficam só no registro técnico da API.</li>
+    <li><b>Sem dados pessoais:</b> a base usa identificadores internos, sem nome, CPF ou contato.</li>
+  </ul>
+</section>
+
+<!-- ============================== 9 ============================== -->
+<section class="capitulo">
+  <h1>9. Guia rápido para a equipe técnica</h1>
+  <p>O passo a passo completo de instalação está no <code>README.md</code> do repositório. Este
+    capítulo resume o necessário para manter o chat no ar.</p>
+
+  <h2>9.1 Subir o sistema</h2>
+  <p>Com o Docker rodando e o <code>.env</code> preenchido (chave da NVIDIA e senha do
+    <code>agente_leitura</code>), na pasta do projeto:</p>
+  <pre>docker compose up -d
+docker compose exec app uvicorn api:app --host 0.0.0.0 --port 8000 --app-dir scripts/interface
+docker compose exec -e DATABASE_URL= app chainlit run scripts/interface/chainlit_app.py --host 0.0.0.0 --port 8001</pre>
+  <p>Os dois últimos comandos ficam rodando: use um terminal para cada. O chat abre em
+    <code>http://localhost:8001</code> e a documentação interativa da API em
+    <code>http://localhost:8000/docs</code>.</p>
+  <div class="atencao"><b>O "DATABASE_URL=" no comando do chat é obrigatório</b>
+    Sem ele, a ferramenta de chat tenta usar o banco do projeto para guardar o próprio histórico e
+    a página não carrega. A memória de conversa do assistente é guardada pela API, não pelo chat.</div>
+
+  <h2>9.2 Usar pela API</h2>
+  <table>
+    <tr><th style="width:34%">Rota</th><th>O que faz</th></tr>
+    <tr><td><code>GET /health</code></td><td>Confere se a API está no ar.</td></tr>
+    <tr><td><code>POST /perguntar</code></td><td>Envia <code>{"pergunta": "...", "conversa_id": "..."}</code>. Sem <code>conversa_id</code>, a pergunta é tratada sozinha. Devolve resposta, fontes, tentativas, histórico e <code>pergunta_interpretada</code>.</td></tr>
+    <tr><td><code>POST /conversas</code></td><td>Cria uma conversa e devolve o <code>id</code>.</td></tr>
+    <tr><td><code>GET /conversas</code></td><td>Lista as conversas, das mais recentes para as mais antigas.</td></tr>
+    <tr><td><code>GET /conversas/{id}</code></td><td>Mostra uma conversa com todas as mensagens.</td></tr>
+    <tr><td><code>DELETE /conversas/{id}</code></td><td>Apaga a conversa e as mensagens.</td></tr>
+  </table>
+  <p>Exemplo no PowerShell, com memória:</p>
+  <pre>$conversa = Invoke-RestMethod -Method Post -Uri http://localhost:8000/conversas
+$corpo = @{ pergunta = "Qual foi a receita de 2017?"; conversa_id = $conversa.id } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/perguntar -ContentType "application/json" -Body $corpo
+$corpo = @{ pergunta = "E no Sudeste?"; conversa_id = $conversa.id } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/perguntar -ContentType "application/json" -Body $corpo</pre>
+
+  <h2>9.3 Testes e avaliação</h2>
+  <pre>docker compose exec app python -m pytest
+docker compose exec app python scripts/testes_manuais/avaliar_agentes.py
+docker compose exec app python scripts/testes_manuais/avaliar_conversas.py</pre>
+  <table>
+    <tr><th style="width:40%">Verificação</th><th>Resultado mais recente</th></tr>
+    <tr><td>Testes automáticos (sem IA)</td><td>290 de 290 passando</td></tr>
+    <tr><td>Avaliação com IA real: 22 perguntas, 3 vezes cada</td><td>66 de 66 corretas (03/12/2026); tempo médio de 6,4 s por pergunta</td></tr>
+    <tr><td>Avaliação de conversas: 9 conversas, 3 vezes cada</td><td>27 de 27 com memória (eram 6 de 27 sem memória)</td></tr>
+  </table>
+  <p>Para investigar uma resposta, rode a pergunta direto no grafo e veja o histórico completo:</p>
+  <pre>docker compose exec app python scripts/agents/grafo.py "qual foi a receita de 2017?"</pre>
+</section>
+
+<!-- ============================== 10 ============================== -->
+<section class="capitulo">
+  <h1>10. Perguntas frequentes</h1>
+
+  <h3>Por que a receita é diferente do valor pago pelos clientes?</h3>
+  <p>A receita é o valor dos produtos, sem frete, juros de parcelamento ou vouchers. Para incluir
+    o frete, peça "faturamento com frete" ou "GMV total". Para o valor pago, pergunte sobre
+    pagamentos ("valor pago por forma de pagamento").</p>
+
+  <h3>Por que 2018 parece menor que 2017?</h3>
+  <p>Porque os dados de 2018 vão só até agosto. Para comparar de forma justa, pergunte "Como foi
+    a receita de 2018 em relação a 2017?": o assistente compara janeiro a agosto dos dois anos.</p>
+
+  <h3>Fiz a mesma pergunta duas vezes e o texto mudou. O número também pode mudar?</h3>
+  <p>O texto pode variar, porque é escrito por IA. O número não deveria mudar: datas, recortes e
+    métricas são definidos por regras fixas. Se o número mudar, confira o período e o recorte nas
+    duas respostas e avise a equipe técnica.</p>
+
+  <h3>O assistente entendeu errado a minha continuação. O que faço?</h3>
+  <p>Leia a linha "Entendi como" e escreva a pergunta completa. Se a conversa mudou de assunto,
+    use <code>/nova</code> antes.</p>
+
+  <h3>As minhas conversas ficam salvas?</h3>
+  <p>Sim, no banco do sistema, até você usar <code>/limpar</code>. O <code>/nova</code> e o botão
+    de lápis começam outra conversa sem apagar a anterior.</p>
+
+  <h3>Posso perguntar sobre um vendedor ou cliente específico?</h3>
+  <p>Só pelo identificador interno, que não identifica a pessoa. Na prática, o mais útil é
+    perguntar por cidade, estado, região ou categoria.</p>
+
+  <h3>Posso pedir gráficos ou planilhas?</h3>
+  <p>Ainda não. O assistente responde em texto e listas. Para gráficos, copie a lista da resposta
+    para uma planilha.</p>
+</section>
+
+</body>
+</html>
