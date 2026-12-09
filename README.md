@@ -322,6 +322,7 @@ de esclarecimento.
 | Avaliação de conversas: 6 de 27 sem memória, 27 de 27 com memória | `docs/avaliacao/conversas.jsonl`, `scripts/testes_manuais/avaliar_conversas.py` |
 | O Gerador às vezes esquecia o filtro de região ("receita de 2017 no Sudeste" saiu com a receita total). A skill `filtros` passou a reprovar o SQL quando a região pedida não aparece nele, e o Gerador refaz | `scripts/agents/skills/filtros/` |
 | Manual de uso para o usuário final, com o fluxo dos agentes documentado | `docs/manual/Manual_de_Uso_Assistente_de_Dados.pdf` |
+| Apresentação final em HTML (problema, dados da Vortex, fluxo dos agentes, demonstrações reais e resultados); para baixar, use o `.zip` e abra o HTML no navegador | `docs/apresentacoes/apresentacao_final/apresentacao_final.zip` |
 
 **09/12/2026: recorte "todos os meses" e soma.** "Me traga dados da receita de todos os meses de 2017 e também a soma deles" respondia só o total do ano: a skill `recorte` não reconhecia "todos os meses" e proibia o agrupamento. Agora reconhece "todos os/todas as" para mês, região, estado, cidade, categoria, vendedor, trimestre e ano, e a soma pedida junto é calculada pelo código (não pela LLM), sem somar de novo uma linha de total que venha do SQL.
 

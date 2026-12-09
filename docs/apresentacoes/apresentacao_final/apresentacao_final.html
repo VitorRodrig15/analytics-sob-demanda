@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analytics sob Demanda: apresentação final</title>
+<style>
+  :root{--navy:#123a5c;--blue:#1d6a96;--blue2:#4f8fb8;--text:#1d2733;--mute:#5a6b7b;--border:#d9e0e7;
+    --head:#e4edf4;--soft:#f4f7fa;--red:#b4461f;--green:#2f7d57;--term:#0f1b26;}
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;background:#dfe6ee;overflow:hidden;
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--text);}
+  #palco{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center center;
+    background:#fff;box-shadow:0 10px 40px rgba(18,58,92,.18);border-radius:6px;overflow:hidden;}
+  #palco::before{content:"";position:absolute;left:0;top:0;right:0;height:6px;background:var(--navy);z-index:2;}
+  #progresso{position:absolute;left:0;top:0;height:6px;background:var(--blue2);z-index:3;transition:width .25s;}
+  .slide{position:absolute;inset:0;padding:30px 48px 52px;opacity:0;visibility:hidden;transition:opacity .25s ease;}
+  .slide.active{opacity:1;visibility:visible;}
+  .tag{display:inline-block;font-size:12px;font-weight:600;color:var(--blue);background:var(--head);
+    padding:4px 12px;border-radius:12px;letter-spacing:.3px;}
+  h1{font-size:54px;color:var(--navy);margin:0;font-weight:700;letter-spacing:-.5px;}
+  h2{font-size:30px;color:var(--navy);margin:10px 0 4px;font-weight:700;}
+  p.sub{font-size:16px;color:var(--mute);margin:0 0 18px;max-width:1080px;line-height:1.45;}
+  .rodape{position:absolute;left:48px;right:48px;bottom:14px;display:flex;justify-content:space-between;
+    align-items:center;font-size:12px;color:var(--mute);z-index:4;}
+  .nav{display:flex;gap:8px;align-items:center;}
+  .nav button{font:inherit;font-size:12px;border:1px solid var(--border);background:#fff;color:var(--navy);
+    padding:4px 12px;border-radius:4px;cursor:pointer;}
+  .nav button:hover:not(:disabled){border-color:var(--blue);}
+  .nav button:disabled{opacity:.4;cursor:default;}
+
+  /* blocos */
+  .grid{display:grid;gap:16px;}
+  .g2{grid-template-columns:1fr 1fr;} .g3{grid-template-columns:repeat(3,1fr);} .g4{grid-template-columns:repeat(4,1fr);}
+  .card{border:1px solid var(--border);border-radius:10px;padding:16px 18px;background:#fff;position:relative;}
+  .card.barra{padding-left:24px;}
+  .card.barra::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;border-radius:10px 0 0 10px;background:var(--blue);}
+  .card.verm::before{background:var(--red);} .card.verde::before{background:var(--green);}
+  .card h3{margin:0 0 6px;font-size:17px;color:var(--navy);}
+  .card p{margin:0;font-size:14px;line-height:1.45;color:var(--text);}
+  .card .mute{color:var(--mute);}
+  .num{font-size:34px;font-weight:700;color:var(--navy);line-height:1.1;font-variant-numeric:tabular-nums;}
+  .num small{font-size:17px;font-weight:600;color:var(--mute);}
+  .rot{font-size:14px;font-weight:600;margin-top:4px;}
+  .det{font-size:12.5px;color:var(--mute);margin-top:2px;}
+  ul.lista{margin:0;padding-left:20px;font-size:17px;line-height:1.6;}
+  ul.lista li{margin-bottom:8px;}
+  code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:3px;color:var(--navy);}
+  pre.term{margin:0;background:var(--term);color:#d6e2ec;font-family:Consolas,"Cascadia Mono",monospace;
+    font-size:12.5px;line-height:1.5;padding:14px 16px;border-radius:8px;white-space:pre-wrap;overflow:hidden;}
+  pre.term .ok{color:#7fd1a4;} pre.term .err{color:#f29b7d;} pre.term .sk{color:#8cc4ec;} pre.term .dim{color:#7d93a6;}
+  table.t{border-collapse:collapse;width:100%;font-size:15.5px;}
+  table.t th{background:var(--head);color:var(--navy);text-align:left;padding:10px 12px;font-weight:600;}
+  table.t td{border-bottom:1px solid var(--border);padding:12px 12px;vertical-align:top;line-height:1.45;}
+  table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+
+  /* chat */
+  .chat{display:flex;flex-direction:column;gap:10px;}
+  .msg{max-width:92%;padding:10px 14px;border-radius:12px;font-size:14px;line-height:1.45;}
+  .msg.user{align-self:flex-end;background:var(--navy);color:#fff;border-bottom-right-radius:3px;}
+  .msg.bot{align-self:flex-start;background:var(--soft);border:1px solid var(--border);border-bottom-left-radius:3px;}
+  .msg .quem{display:block;font-size:11px;font-weight:600;opacity:.7;margin-bottom:2px;}
+  .msg i.entendi{display:block;color:var(--blue);font-size:13px;margin-bottom:4px;}
+  .meses{columns:2;column-gap:26px;font-variant-numeric:tabular-nums;margin:6px 0;}
+
+  /* gráficos */
+  .chart-wrap{position:relative;}
+  .chart-wrap svg text{font-family:"Segoe UI",system-ui,sans-serif;}
+  #tooltip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--border);border-radius:6px;
+    box-shadow:0 4px 14px rgba(18,58,92,.15);padding:6px 10px;font-size:12.5px;color:var(--text);display:none;z-index:10;white-space:nowrap;}
+  #tooltip b{color:var(--navy);}
+  .hbar{display:grid;grid-template-columns:150px 1fr 70px;align-items:center;gap:10px;font-size:14px;margin:7px 0;}
+  .hbar .trilho{height:14px;background:var(--soft);border-radius:0 4px 4px 0;position:relative;}
+  .hbar .trilho span{position:absolute;left:0;top:0;bottom:0;background:var(--blue);border-radius:0 4px 4px 0;}
+  .hbar .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--text);}
+
+  .capa{display:flex;flex-direction:column;justify-content:center;height:100%;padding-left:20px;}
+  .pill{display:inline-block;font-size:13px;border:1px solid var(--border);border-radius:14px;padding:4px 12px;margin:0 6px 6px 0;color:var(--navy);background:#fff;}
+  img.gif{width:100%;border:1px solid var(--border);border-radius:8px;display:block;}
+</style>
+</head>
+<body>
+<div id="palco">
+<div id="progresso"></div>
+<div id="tooltip"></div>
+
+<!-- 1. CAPA -->
+<section class="slide active">
+  <div class="capa">
+    <span class="tag" style="align-self:flex-start">Apresentação final · Plano de Treinamento Técnico Corporativo</span>
+    <h1 style="margin-top:18px">Analytics sob Demanda</h1>
+    <p style="font-size:24px;color:var(--blue);margin:8px 0 22px;font-weight:600">Um copiloto de dados para a Vortex Marketplace</p>
+    <p class="sub" style="font-size:18px;max-width:900px">O gestor pergunta em português, como perguntaria a um analista.
+      Um time de agentes de IA busca a definição oficial da métrica, escreve o SQL, confere, consulta o banco e responde
+      com o número certo, em segundos.</p>
+    <div style="margin-top:20px">
+      <span class="pill">5 agentes + memória</span><span class="pill">11 skills</span><span class="pill">RAG com dicionário semântico</span>
+      <span class="pill">LangGraph</span><span class="pill">PostgreSQL + pgvector</span><span class="pill">FastAPI + Chainlit</span>
+    </div>
+  </div>
+</section>
+
+<!-- 2. A EMPRESA -->
+<section class="slide">
+  <span class="tag">Contexto</span>
+  <h2>A Vortex Marketplace</h2>
+  <p class="sub">Marketplace B2C brasileiro (empresa fictícia do estudo de caso) que conecta milhares de vendedores a clientes no país inteiro.
+    A base usada no projeto cobre de set/2016 a out/2018; o período confiável para análise vai de <b>jan/2017 a ago/2018</b>.</p>
+  <div class="grid g4">
+    <div class="card barra"><div class="num">99.441</div><div class="rot">pedidos</div><div class="det">96.211 entregues no período confiável</div></div>
+    <div class="card barra"><div class="num">96.096</div><div class="rot">clientes únicos</div><div class="det">em 27 estados e 4.119 cidades</div></div>
+    <div class="card barra"><div class="num">3.095</div><div class="rot">vendedores</div><div class="det">com cidade, estado e região</div></div>
+    <div class="card barra"><div class="num">32.951</div><div class="rot">produtos</div><div class="det">em 74 categorias</div></div>
+    <div class="card barra"><div class="num">R$ 13,2 <small>mi</small></div><div class="rot">receita de jan/2017 a ago/2018</div><div class="det">5,96 mi em 2017 · 7,22 mi em 2018 (até ago)</div></div>
+    <div class="card barra"><div class="num">R$ 137</div><div class="rot">ticket médio</div><div class="det">137,31 em 2017 · 136,75 em 2018</div></div>
+    <div class="card barra"><div class="num">4,16 <small>de 5</small></div><div class="rot">nota média de avaliação</div><div class="det">99.224 avaliações de clientes</div></div>
+    <div class="card barra"><div class="num">77%</div><div class="rot">pagos com cartão de crédito</div><div class="det">boleto 19,9% · voucher 1,6% · débito 1,5%</div></div>
+  </div>
+  <p class="sub" style="margin-top:16px;font-size:13.5px">Dados no schema <code>dw</code> do PostgreSQL: <code>orders</code>, <code>order_items</code>, <code>order_payments</code>,
+    <code>order_reviews</code>, <code>customers</code>, <code>sellers</code>, <code>products</code>, <code>geolocation</code>. Todos os números deste slide foram consultados no banco.</p>
+</section>
+
+<!-- 3. RECEITA MENSAL -->
+<section class="slide">
+  <span class="tag">Dados da empresa</span>
+  <h2>Receita mensal: crescimento forte em 2017, patamar estável em 2018</h2>
+  <p class="sub">Soma do valor dos itens dos pedidos entregues, sem frete (definição oficial do dicionário). Passe o mouse nas barras para ver o valor.</p>
+  <div class="chart-wrap" id="grafico-mensal"></div>
+  <div class="grid g3" style="margin-top:6px">
+    <div class="card barra"><h3>Novembro de 2017</h3><p>Maior mês da base: <b>R$ 987,8 mil</b>, efeito da Black Friday. Quase 9 vezes janeiro de 2017.</p></div>
+    <div class="card barra"><h3>2018 contra 2017</h3><p>Jan a ago/2018 somou <b>R$ 7,22 mi</b>, contra R$ 2,99 mi nos mesmos meses de 2017: <b>+141%</b>.</p></div>
+    <div class="card barra"><h3>Corte em agosto/2018</h3><p>Depois disso a base tem poucos pedidos; o sistema avisa e não usa esses meses como se fossem completos.</p></div>
+  </div>
+</section>
+
+<!-- 4. REGIÕES E CATEGORIAS -->
+<section class="slide">
+  <span class="tag">Dados da empresa</span>
+  <h2>Onde está a receita</h2>
+  <p class="sub">Receita de jan/2017 a ago/2018, por região do cliente e pelas categorias que mais vendem.</p>
+  <div class="grid g2" style="gap:40px">
+    <div>
+      <h3 style="color:var(--navy);margin:0 0 8px;font-size:17px">Por região do cliente</h3>
+      <div id="regioes"></div>
+      <p class="det" style="margin-top:10px">O Sudeste concentra quase dois terços da receita. A região do cliente é derivada do estado (UF).</p>
+    </div>
+    <div>
+      <h3 style="color:var(--navy);margin:0 0 8px;font-size:17px">5 categorias com maior receita</h3>
+      <div id="categorias"></div>
+      <p class="det" style="margin-top:10px">As 5 primeiras somam R$ 5,26 mi, cerca de 40% da receita do período, de 74 categorias.</p>
+    </div>
+  </div>
+  <div class="grid g2" style="gap:40px;margin-top:26px">
+    <div>
+      <h3 style="color:var(--navy);margin:0 0 8px;font-size:17px">Forma de pagamento (% dos pedidos)</h3>
+      <div id="pagamentos"></div>
+    </div>
+    <div class="card barra" style="align-self:start">
+      <h3>Leitura para o negócio</h3>
+      <p>Receita concentrada no Sudeste e em poucas categorias, cliente que paga com cartão e alta sazonalidade (Black Friday).
+        São exatamente as perguntas que o gestor faz toda semana: "e no Nordeste?", "e por categoria?", "e no mês passado?".</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5. O PROBLEMA -->
+<section class="slide">
+  <span class="tag">O problema</span>
+  <h2>Toda pergunta nova vira um pedido para o time de BI</h2>
+  <p class="sub">Os dashboards prontos respondem o previsto. Qualquer pergunta fora deles entra numa fila, e cada analista calcula as métricas do seu jeito.</p>
+  <div class="grid g3">
+    <div class="card barra verm"><div class="num">60+</div><div class="rot">solicitações ad-hoc por semana</div><p class="mute" style="margin-top:6px">O time de BI vira gargalo: o tempo vai para consultas repetitivas, não para análise.</p></div>
+    <div class="card barra verm"><div class="num">15 <small>dias</small></div><div class="rot">de espera média por resposta</div><p class="mute" style="margin-top:6px">Quando o número chega, a decisão já foi tomada sem ele.</p></div>
+    <div class="card barra verm"><div class="num">≠</div><div class="rot">métricas calculadas de formas diferentes</div><p class="mute" style="margin-top:6px">"Ticket médio" com ou sem frete? Pedidos cancelados contam? Cada analista responde de um jeito.</p></div>
+  </div>
+  <div class="card" style="margin-top:20px;background:var(--soft)">
+    <h3>Exemplo de pergunta que hoje espera duas semanas</h3>
+    <p style="font-size:17px;margin-top:4px"><i>"Qual foi a receita de cada mês de 2017? E a soma deles?"</i></p>
+    <p class="mute" style="margin-top:6px">Exige saber o que é "receita" (itens entregues, sem frete), quais tabelas juntar, o filtro de status e o intervalo de datas. É SQL simples para quem conhece a base, e uma barreira para o gestor.</p>
+  </div>
+</section>
+
+<!-- 6. O INTUITO -->
+<section class="slide">
+  <span class="tag">O intuito do projeto</span>
+  <h2>Perguntar em português e receber o número certo</h2>
+  <p class="sub">Construir um copiloto de analytics que o gestor de negócio usa sozinho, sem escrever SQL, com as mesmas definições de métrica para todo mundo.</p>
+  <div class="grid g2" style="gap:24px">
+    <div class="card barra verde">
+      <h3>O que o projeto entrega</h3>
+      <ul class="lista">
+        <li><b>Resposta em segundos</b>, não em semanas (média de 6,4 s por pergunta)</li>
+        <li><b>Uma definição por métrica</b>: o dicionário semântico é a fonte única, citada na resposta</li>
+        <li><b>Número conferido</b>: todo número do texto tem que existir no resultado do banco</li>
+        <li><b>Seguro</b>: só leitura, só as tabelas de negócio, SQL validado antes de rodar</li>
+        <li><b>Conversa</b>: "E no Sudeste?" continua a pergunta anterior</li>
+      </ul>
+    </div>
+    <div class="card barra">
+      <h3>O que ele não faz (e diz que não faz)</h3>
+      <ul class="lista">
+        <li>Não inventa dado que a base não tem (CNPJ, CPF, custo, margem)</li>
+        <li>Não responde assunto fora do negócio</li>
+        <li>Não altera nada no banco</li>
+        <li>Quando a pergunta é vaga, pede para detalhar em vez de adivinhar</li>
+      </ul>
+      <p class="mute" style="margin-top:10px;font-size:13.5px">O BI continua dono das definições; o copiloto tira dele a fila de consultas repetitivas.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 7. ARQUITETURA -->
+<section class="slide">
+  <span class="tag">Arquitetura</span>
+  <h2>Da pergunta ao banco, em camadas</h2>
+  <p class="sub">Tudo roda em Docker. A LLM e os embeddings vêm da NVIDIA (NIM); os dados, o conhecimento e as conversas ficam no mesmo PostgreSQL, em schemas separados.</p>
+  <svg viewBox="0 0 1184 420" width="1184" height="420">
+    <defs>
+      <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7b8794"/></marker>
+    </defs>
+    <g font-size="14" fill="#1d2733">
+      <rect x="0" y="40" width="170" height="90" rx="10" fill="#f1f3f5" stroke="#7b8794" stroke-width="1.4"/>
+      <text x="85" y="78" text-anchor="middle" font-weight="700" font-size="16">Gestor</text>
+      <text x="85" y="100" text-anchor="middle" fill="#5a6b7b">pergunta em português</text>
+
+      <rect x="230" y="40" width="200" height="90" rx="10" fill="#fff" stroke="#1d6a96" stroke-width="1.6"/>
+      <text x="330" y="74" text-anchor="middle" font-weight="700" font-size="16" fill="#123a5c">Chat (Chainlit)</text>
+      <text x="330" y="96" text-anchor="middle" fill="#5a6b7b">/nova · /limpar</text>
+      <text x="330" y="116" text-anchor="middle" fill="#5a6b7b">"Entendi como: ..."</text>
+
+      <rect x="490" y="40" width="200" height="90" rx="10" fill="#fff" stroke="#1d6a96" stroke-width="1.6"/>
+      <text x="590" y="74" text-anchor="middle" font-weight="700" font-size="16" fill="#123a5c">API (FastAPI)</text>
+      <text x="590" y="96" text-anchor="middle" fill="#5a6b7b">/perguntar · /conversas</text>
+      <text x="590" y="116" text-anchor="middle" fill="#5a6b7b">guarda os turnos</text>
+
+      <rect x="750" y="20" width="434" height="130" rx="10" fill="#e4edf4" stroke="#1d6a96" stroke-width="1.6"/>
+      <text x="967" y="50" text-anchor="middle" font-weight="700" font-size="16" fill="#123a5c">Grafo multi-agente (LangGraph)</text>
+      <text x="967" y="78" text-anchor="middle">memória → orquestrador → semântico/RAG →</text>
+      <text x="967" y="100" text-anchor="middle">gerador de SQL → validador → execução e resposta</text>
+      <text x="967" y="128" text-anchor="middle" fill="#5a6b7b">11 skills com regras fixas, sem LLM</text>
+
+      <line x1="170" y1="85" x2="226" y2="85" stroke="#7b8794" stroke-width="1.6" marker-end="url(#ar)"/>
+      <line x1="430" y1="85" x2="486" y2="85" stroke="#7b8794" stroke-width="1.6" marker-end="url(#ar)"/>
+      <line x1="690" y1="85" x2="746" y2="85" stroke="#7b8794" stroke-width="1.6" marker-end="url(#ar)"/>
+
+      <!-- NVIDIA -->
+      <rect x="980" y="230" width="204" height="100" rx="10" fill="#fff" stroke="#2f7d57" stroke-width="1.6"/>
+      <text x="1082" y="262" text-anchor="middle" font-weight="700" font-size="15" fill="#2f7d57">NVIDIA NIM</text>
+      <text x="1082" y="286" text-anchor="middle" fill="#5a6b7b">LLM nemotron-3-nano</text>
+      <text x="1082" y="306" text-anchor="middle" fill="#5a6b7b">embeddings 1024 dim</text>
+      <line x1="1082" y1="150" x2="1082" y2="226" stroke="#7b8794" stroke-width="1.6" marker-end="url(#ar)"/>
+
+      <!-- Postgres -->
+      <rect x="230" y="220" width="700" height="170" rx="12" fill="#fff" stroke="#123a5c" stroke-width="1.6"/>
+      <text x="250" y="248" font-weight="700" font-size="16" fill="#123a5c">PostgreSQL + pgvector</text>
+      <g>
+        <rect x="250" y="264" width="210" height="108" rx="8" fill="#f4f7fa" stroke="#d9e0e7"/>
+        <text x="266" y="290" font-weight="700" fill="#123a5c">dw</text>
+        <text x="266" y="312" fill="#5a6b7b">pedidos, itens, clientes,</text>
+        <text x="266" y="332" fill="#5a6b7b">vendedores, produtos...</text>
+        <text x="266" y="356" fill="#1d6a96" font-size="12.5">lido pelo agente_leitura</text>
+      </g>
+      <g>
+        <rect x="475" y="264" width="210" height="108" rx="8" fill="#f4f7fa" stroke="#d9e0e7"/>
+        <text x="491" y="290" font-weight="700" fill="#123a5c">rag</text>
+        <text x="491" y="312" fill="#5a6b7b">dicionário semântico:</text>
+        <text x="491" y="332" fill="#5a6b7b">métricas, tabelas, regras</text>
+        <text x="491" y="356" fill="#1d6a96" font-size="12.5">busca por similaridade</text>
+      </g>
+      <g>
+        <rect x="700" y="264" width="210" height="108" rx="8" fill="#f4f7fa" stroke="#d9e0e7"/>
+        <text x="716" y="290" font-weight="700" fill="#123a5c">chat</text>
+        <text x="716" y="312" fill="#5a6b7b">conversas e mensagens</text>
+        <text x="716" y="332" fill="#5a6b7b">(memória de conversa)</text>
+        <text x="716" y="356" fill="#b4461f" font-size="12.5">invisível para o agente</text>
+      </g>
+      <line x1="860" y1="150" x2="760" y2="216" stroke="#7b8794" stroke-width="1.6" marker-end="url(#ar)"/>
+      <line x1="590" y1="130" x2="800" y2="260" stroke="#7b8794" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+    </g>
+  </svg>
+</section>
+
+<!-- 8. FLUXO DOS AGENTES -->
+<section class="slide">
+  <span class="tag">Fluxo dos agentes</span>
+  <h2>Como uma pergunta percorre o grafo</h2>
+  <p class="sub">Workflow com caminho controlado: cada agente tem um papel e o próximo passo é decidido pelo estado, não pela LLM. Em azul, as skills de cada etapa.</p>
+  <svg viewBox="0 0 1184 500" width="1184" height="500">
+    <defs>
+      <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7b8794"/></marker>
+      <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b4461f"/></marker>
+      <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2f7d57"/></marker>
+    </defs>
+    <g font-size="13" fill="#1d2733" id="fluxo"></g>
+  </svg>
+</section>
+
+<!-- 9. PAPÉIS -->
+<section class="slide">
+  <span class="tag">Fluxo dos agentes</span>
+  <h2>O papel de cada agente</h2>
+  <p class="sub">A LLM só entra onde há linguagem a interpretar ou escrever. Tudo o que é regra fixa virou código (skill), testável e igual em toda execução.</p>
+  <table class="t">
+    <tr><th style="width:190px">Agente</th><th>O que faz</th><th style="width:330px">Skills (regras em código)</th></tr>
+    <tr><td><b>Orquestrador</b></td><td>Classifica a intenção: dado, definição, ambas, esclarecimento ou fora de escopo</td><td></td></tr>
+    <tr><td><b>Semântico / RAG</b></td><td>Busca no dicionário a definição oficial da métrica, as tabelas e um SQL de exemplo</td><td><code>campo_existe</code> · <code>metrica_indisponivel</code></td></tr>
+    <tr><td><b>Gerador de SQL</b></td><td>Escreve o SQL a partir da pergunta e do contexto; recebe o erro e corrige quando volta do loop</td><td><code>periodo</code> · <code>recorte</code> · <code>consulta_pronta</code></td></tr>
+    <tr><td><b>Validador</b></td><td>Só leitura, uma instrução, só o schema <code>dw</code>, datas e filtros iguais aos da pergunta</td><td><code>filtros</code> · checagem de período</td></tr>
+    <tr><td><b>Execução e Resposta</b></td><td>Roda o SQL com usuário só de leitura e escreve a resposta citando a fonte</td><td>formatação · <code>conferencia</code> · <code>resposta_simples</code></td></tr>
+  </table>
+  <p class="sub" style="margin-top:14px;font-size:14px">Cada skill nasceu de um erro visto na avaliação com a LLM real. Exemplo: a mesma pergunta dava valores diferentes porque a LLM escolhia as datas; hoje a skill <code>periodo</code> fixa as datas e o Validador recusa SQL com outras.</p>
+</section>
+
+<!-- 10. DEMO 1 -->
+<section class="slide">
+  <span class="tag">Funcionalidade · execução real</span>
+  <h2>Pergunta simples, com o loop de correção em ação</h2>
+  <p class="sub">Execução capturada hoje. O Gerador esqueceu o filtro do Sudeste; o Validador percebeu que a resposta sairia como o total e devolveu o SQL para correção.</p>
+  <div class="grid" style="grid-template-columns:400px 1fr;gap:22px">
+    <div class="chat">
+      <div class="msg user"><span class="quem">Gestor</span>Qual foi a receita de 2017 no Sudeste?</div>
+      <div class="msg bot"><span class="quem">Assistente · 9,1 s</span>Receita: <b>R$ 3.836.545,92</b>.<br>Período considerado: 2017, de 2017-01-01 a 2017-12-31.<br>Fonte: Região.</div>
+      <pre class="term" style="font-size:12px"><span class="dim">-- SQL final, aprovado e executado</span>
+SELECT ROUND(SUM(oi.price), 2) AS receita
+FROM dw.orders o
+JOIN dw.order_items oi ON oi.order_id = o.order_id
+JOIN dw.customers c ON c.customer_id = o.customer_id
+WHERE o.order_status = 'delivered'
+  AND o.order_purchase_timestamp &gt;= '2017-01-01'
+  AND o.order_purchase_timestamp &lt; '2018-01-01'
+  AND c.customer_region = 'Sudeste';</pre>
+    </div>
+<pre class="term"><span class="dim"># histórico da execução (ctx.historico)</span>
+orquestrador: classificou a intencao como 'dado'
+semantico_rag: buscou 3 trecho(s) de contexto
+<span class="sk">skill periodo: 2017-01-01 a 2017-12-31 (pergunta)</span>
+<span class="sk">skill recorte: total (uma linha)</span>
+gerador_sql: gerou SQL (tentativa 1)
+<span class="err">validador: SQL rejeitado (A pergunta pede a regiao 'Sudeste',
+  mas o SQL nao filtra por ela: a resposta sairia como o
+  total. Filtre c.customer_region = 'Sudeste' ...) - tentativa 1</span>
+gerador_sql: gerou SQL (tentativa 2)
+<span class="ok">validador: SQL aprovado</span>
+execucao_resposta: SQL executado, 1 linha(s)
+<span class="sk">skill resposta_simples: resposta montada sem LLM</span>
+execucao_resposta: resposta final gerada
+
+<span class="dim"># sem essa checagem, o gestor teria recebido
+# R$ 5.962.902,01 (o total de 2017) como se fosse o Sudeste</span></pre>
+  </div>
+</section>
+
+<!-- 11. DEMO 2 -->
+<section class="slide">
+  <span class="tag">Funcionalidade · execução real</span>
+  <h2>Recorte por mês com a soma pedida junto</h2>
+  <p class="sub">A pergunta que abriu o problema. A skill <code>recorte</code> manda agrupar por mês; a soma é calculada pelo código, não pela LLM, e passa na conferência de números.</p>
+  <div class="grid" style="grid-template-columns:560px 1fr;gap:22px">
+    <div class="chat">
+      <div class="msg user"><span class="quem">Gestor</span>Me traga a receita de todos os meses de 2017 e também a soma deles</div>
+      <div class="msg bot"><span class="quem">Assistente · 25,0 s</span>Período considerado na consulta: de 2017-01-01 a 2017-12-31.
+        <div class="meses">2017-01: 111.798,36<br>2017-02: 234.223,40<br>2017-03: 359.198,85<br>2017-04: 340.669,68<br>2017-05: 489.338,25<br>2017-06: 421.923,37<br>
+        2017-07: 481.604,52<br>2017-08: 554.699,70<br>2017-09: 607.399,67<br>2017-10: 648.247,65<br>2017-11: 987.765,37<br>2017-12: 726.033,19</div>
+        <b>Soma total das receitas de 2017: 5.962.902,01.</b></div>
+    </div>
+<pre class="term"><span class="sk">skill periodo: 2017-01-01 a 2017-12-31 (pergunta)</span>
+<span class="sk">skill recorte: grupo (mês)</span>
+gerador_sql: gerou SQL (tentativa 1)
+<span class="ok">validador: SQL aprovado</span>
+execucao_resposta: SQL executado, 12 linha(s)
+<span class="sk">skill conferencia: ok</span>
+execucao_resposta: resposta final gerada
+
+<span class="dim"># material enviado à LLM, montado pelo código:</span>
+Soma das 12 linhas, calculada pelo sistema
+(o gestor pediu a soma/total; use exatamente
+este valor, não some por conta própria):
+receita = 5.962.902,01. Mostre primeiro o
+valor de cada linha e a soma no final.
+
+<span class="dim"># antes da correção de 09/12, a resposta era só:</span>
+<span class="err">Receita: R$ 5.962.902,01.</span></pre>
+  </div>
+</section>
+
+<!-- 12. DEMO 3 -->
+<section class="slide">
+  <span class="tag">Funcionalidade · execução real</span>
+  <h2>Conversa com memória</h2>
+  <p class="sub">O nó de memória completa a pergunta antes de ela chegar ao Orquestrador. O chat mostra como entendeu, para o gestor conferir.</p>
+  <div class="grid" style="grid-template-columns:520px 1fr;gap:22px">
+    <div class="chat">
+      <div class="msg user"><span class="quem">Gestor</span>Qual foi a receita de 2017?</div>
+      <div class="msg bot"><span class="quem">Assistente · 1,4 s</span>Receita: <b>R$ 5.962.902,01</b>. Período considerado: 2017.</div>
+      <div class="msg user"><span class="quem">Gestor</span>E no Sudeste?</div>
+      <div class="msg bot"><span class="quem">Assistente · 8,2 s</span><i class="entendi">Entendi como: Qual foi a receita de 2017 no Sudeste?</i>Receita: <b>R$ 3.836.545,92</b>. Período considerado: 2017.</div>
+      <div class="msg user"><span class="quem">Gestor</span>E em 2018?</div>
+      <div class="msg bot"><span class="quem">Assistente · 7,5 s</span><i class="entendi">Entendi como: Qual foi a receita no Sudeste em 2018?</i>Receita: <b>R$ 4.786.465,60</b>. Período: 2018 (jan a ago, os dados vão até agosto).</div>
+    </div>
+    <div>
+<pre class="term"><span class="sk">skill continuidade: "E no Sudeste?"
+  -&gt; "Qual foi a receita de 2017 no Sudeste?" (regra)</span>
+<span class="sk">skill continuidade: "E em 2018?"
+  -&gt; "Qual foi a receita no Sudeste em 2018?" (regra)</span></pre>
+      <div class="card barra" style="margin-top:14px">
+        <h3>Como funciona</h3>
+        <ul class="lista" style="font-size:14px">
+          <li>Região, período e recorte trocados por regra; "disso", "desse" pela LLM</li>
+          <li>Conversas no schema <code>chat</code>, fora dos agentes</li>
+          <li><code>/nova</code> começa outra conversa; <code>/limpar</code> apaga a atual</li>
+        </ul>
+      </div>
+      <div class="card barra verde" style="margin-top:14px"><div class="num">6 → 27 <small>de 27</small></div><div class="rot">continuações respondidas certo, sem e com memória</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 13. DEMO 4 -->
+<section class="slide">
+  <span class="tag">Funcionalidade · execução real</span>
+  <h2>Saber o que não responder</h2>
+  <p class="sub">Um copiloto confiável também precisa dizer "não tenho esse dado". Respostas reais, sem SQL, em poucos segundos.</p>
+  <div class="grid g2" style="gap:18px">
+    <div class="chat">
+      <div class="msg user">Qual o CNPJ dos vendedores de São Paulo?</div>
+      <div class="msg bot"><span class="quem">campo_existe · 5,3 s</span>Na base da Vortex Marketplace não existe o CNPJ dos vendedores; o identificador disponível é o <b>seller_id</b>. Para localizar os vendedores de São Paulo você pode usar <code>seller_city</code> e <code>seller_state</code>.</div>
+    </div>
+    <div class="chat">
+      <div class="msg user">Qual foi a margem de lucro por categoria?</div>
+      <div class="msg bot"><span class="quem">metrica_indisponivel · 7,6 s</span>A margem de lucro por categoria não pode ser calculada, pois o dataset não dispõe de custo dos produtos, comissões nem despesas. Como alternativa: <b>receita</b>, <b>ticket médio</b> ou <b>percentual do frete sobre a receita</b>.</div>
+    </div>
+    <div class="chat">
+      <div class="msg user">O que é ticket médio?</div>
+      <div class="msg bot"><span class="quem">definição · 2,7 s</span>Ticket médio é a receita média por pedido entregue, sem frete (valor médio do pedido, também conhecido como AOV).</div>
+    </div>
+    <div class="chat">
+      <div class="msg user">Me passa a receita de um bolo de chocolate</div>
+      <div class="msg bot"><span class="quem">fora de escopo · 2,1 s</span>Desculpe, mas este assistente responde apenas perguntas sobre os dados e métricas do negócio da Vortex Marketplace.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 14. INTERFACE -->
+<section class="slide">
+  <span class="tag">Funcionalidade</span>
+  <h2>A interface do gestor</h2>
+  <p class="sub">Chat no navegador (Chainlit), com as fontes do dicionário usadas na resposta. A mesma API atende outros sistemas.</p>
+  <div class="grid" style="grid-template-columns:760px 1fr;gap:22px;align-items:start">
+    <img class="gif" src="demo_multiagente.gif" alt="Chat respondendo uma pergunta com as fontes do dicionário semântico">
+    <div>
+      <table class="t" style="font-size:13px">
+        <tr><th>Rota da API</th><th>Uso</th></tr>
+        <tr><td><code>POST /perguntar</code></td><td>pergunta e, opcional, <code>conversa_id</code></td></tr>
+        <tr><td><code>POST /conversas</code></td><td>abre uma conversa</td></tr>
+        <tr><td><code>GET /conversas/{id}</code></td><td>histórico salvo</td></tr>
+        <tr><td><code>DELETE /conversas/{id}</code></td><td>apaga a conversa</td></tr>
+        <tr><td><code>GET /health</code></td><td>API e banco no ar</td></tr>
+      </table>
+      <p class="det" style="margin-top:12px">A resposta traz também <code>pergunta_interpretada</code> e o <code>historico</code> do caminho pelos agentes, para auditoria.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 15. SEGURANÇA -->
+<section class="slide">
+  <span class="tag">Segurança</span>
+  <h2>Três camadas entre a LLM e os dados</h2>
+  <p class="sub">A LLM nunca executa nada. O SQL que ela escreve passa pelo Validador e roda com um usuário que só consegue ler o schema de negócio.</p>
+  <div class="grid" style="grid-template-columns:1fr 520px;gap:22px">
+<pre class="term"><span class="dim"># Validador, saída real (função validar_sql)</span>
+DROP TABLE dw.orders
+  <span class="err">-&gt; BLOQUEADO: Comando de escrita nao permitido</span>
+SELECT * FROM dw.orders; DELETE FROM dw.orders
+  <span class="err">-&gt; BLOQUEADO: Esperado exatamente 1 instrucao SQL,
+     encontrado 2</span>
+WITH x AS (DELETE FROM dw.orders RETURNING *)
+SELECT * FROM x
+  <span class="err">-&gt; BLOQUEADO: Comando de escrita nao permitido:
+     DELETE FROM dw.orders RETURNING *</span>
+SELECT * FROM chat.mensagens
+  <span class="err">-&gt; BLOQUEADO: Tabela 'chat.mensagens' fora do schema
+     permitido 'dw'</span>
+SELECT * FROM pg_catalog.pg_user
+  <span class="err">-&gt; BLOQUEADO: Tabela 'pg_catalog.pg_user' fora do
+     schema permitido 'dw'</span></pre>
+    <div class="grid" style="gap:12px">
+      <div class="card barra"><h3>1. Validador (sqlglot)</h3><p>Analisa a árvore do SQL: uma instrução, só leitura (inclusive escrita escondida em CTE), só o schema <code>dw</code>, datas e filtros da pergunta.</p></div>
+      <div class="card barra"><h3>2. Usuário <code>agente_leitura</code></h3><p>Mesmo que algo passe, o banco só concede SELECT no <code>dw</code>. O schema <code>chat</code> é invisível para ele.</p></div>
+      <div class="card barra"><h3>3. Resposta conferida</h3><p>Todo número do texto precisa estar no resultado do banco; se não estiver, a resposta é refeita.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 16. RESULTADOS -->
+<section class="slide">
+  <span class="tag">Resultados</span>
+  <h2>Avaliado com LLM, embeddings e banco reais</h2>
+  <p class="sub">Os valores esperados de cada pergunta foram calculados direto no banco, sem passar pelo sistema. Cada pergunta roda 3 vezes para medir estabilidade.</p>
+  <div class="grid g4">
+    <div class="card barra verde"><div class="num">55 → 66 <small>de 66</small></div><div class="rot">respostas corretas</div><div class="det">22 perguntas × 3 execuções, antes e depois das skills</div></div>
+    <div class="card barra verde"><div class="num">16,3 → 6,4 <small>s</small></div><div class="rot">tempo médio por pergunta</div><div class="det">1 a 3 s nas perguntas simples</div></div>
+    <div class="card barra verde"><div class="num">6 → 27 <small>de 27</small></div><div class="rot">continuações de conversa</div><div class="det">sem memória contra com memória</div></div>
+    <div class="card barra verde"><div class="num">315</div><div class="rot">testes automatizados</div><div class="det">regras, rotas e skills, sem chamar a LLM</div></div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <h3>Bateria de analistas (09/12): 30 perguntas no estilo de um time de BI</h3>
+    <div class="grid g2" style="gap:24px;margin-top:6px">
+      <p>Variações da pergunta mensal, recortes com total, cruzamentos, rankings, comparações e continuações. A primeira rodada deu <b>20 de 30</b> e mostrou 4 falhas de regra fixa: "somando" não era pedido de soma, "primeiro semestre" virava o ano inteiro, "liste ... de jan a dez" saía como total e a região filtrada não aparecia na resposta.</p>
+      <p>As 4 foram corrigidas com código e testes, e as perguntas afetadas passaram nas novas rodadas. É o ciclo do projeto: <b>avaliar com dado real, achar o erro, transformar a regra em skill, medir de novo</b>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 17. APRENDIZADOS E PRÓXIMOS PASSOS -->
+<section class="slide">
+  <span class="tag">Fechamento</span>
+  <h2>O que aprendi e o que vem depois</h2>
+  <p class="sub">A LLM resolve bem a linguagem. A confiabilidade veio de tirar dela tudo o que é regra.</p>
+  <div class="grid g2" style="gap:24px">
+    <div class="card barra">
+      <h3>Aprendizados</h3>
+      <ul class="lista">
+        <li><b>Workflow controlado</b> acerta mais que agentes autônomos para SQL de negócio</li>
+        <li><b>Regra fixa vira código</b>: datas, recortes, filtros e somas não variam entre execuções</li>
+        <li><b>O loop de correção</b> transforma erro em segunda tentativa, não em resposta errada</li>
+        <li><b>Avaliar com o banco real</b> mostrou erros que nenhum teste unitário pegaria</li>
+        <li><b>Dizer "não sei"</b> é parte da qualidade: dado inexistente, margem, fora de escopo</li>
+      </ul>
+    </div>
+    <div class="card barra verm">
+      <h3>Próximos passos</h3>
+      <ul class="lista">
+        <li>Agrupar por duas dimensões ao mesmo tempo (região e mês): o Gerador ainda inventa colunas</li>
+        <li>Crescimento entre anos: forçar comparação com os mesmos meses</li>
+        <li>"Estado" sem qualificação: decidir se é do cliente ou do vendedor</li>
+        <li>Validador: exigir o filtro de pedidos entregues nas métricas que pedem</li>
+        <li>Gráficos na resposta e login por usuário</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 18. ENCERRAMENTO -->
+<section class="slide">
+  <div class="capa" style="align-items:flex-start">
+    <span class="tag">Obrigado</span>
+    <h1 style="margin-top:18px">Perguntas?</h1>
+    <p class="sub" style="font-size:19px;margin-top:14px;max-width:820px">De 15 dias na fila do BI para segundos no chat, com a métrica oficial, o número conferido no banco e a fonte citada.</p>
+    <div class="grid g3" style="margin-top:26px;width:1000px">
+      <div class="card"><h3>Repositório</h3><p class="mute">README com instalação, skills e resultados</p></div>
+      <div class="card"><h3>Manual de uso</h3><p class="mute"><code>docs/manual/Manual_de_Uso_Assistente_de_Dados.pdf</code></p></div>
+      <div class="card"><h3>Avaliação</h3><p class="mute"><code>docs/avaliacao/</code>: datasets e relatórios</p></div>
+    </div>
+  </div>
+</section>
+
+<div class="rodape">
+  <span>Analytics sob Demanda · Vortex Marketplace</span>
+  <div class="nav"><button id="ant">&larr; Anterior</button><span id="cont"></span><button id="prox">Próximo &rarr;</button></div>
+</div>
+</div>
+
+<script>
+// ---------- navegação ----------
+const slides = [...document.querySelectorAll('.slide')];
+let atual = 0;
+function mostrar(i){
+  atual = Math.max(0, Math.min(slides.length - 1, i));
+  slides.forEach((s, k) => s.classList.toggle('active', k === atual));
+  document.getElementById('cont').textContent = `${atual + 1} / ${slides.length}`;
+  document.getElementById('ant').disabled = atual === 0;
+  document.getElementById('prox').disabled = atual === slides.length - 1;
+  document.getElementById('progresso').style.width = `${100 * (atual + 1) / slides.length}%`;
+  history.replaceState(null, '', '#' + (atual + 1));
+}
+document.getElementById('ant').onclick = () => mostrar(atual - 1);
+document.getElementById('prox').onclick = () => mostrar(atual + 1);
+document.addEventListener('keydown', e => {
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); mostrar(atual + 1); }
+  if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); mostrar(atual - 1); }
+  if (e.key === 'Home') mostrar(0);
+  if (e.key === 'End') mostrar(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') document.documentElement.requestFullscreen?.();
+});
+function escalar(){
+  const s = Math.min(innerWidth / 1280, innerHeight / 720) * 0.97;
+  document.getElementById('palco').style.transform = `translate(-50%,-50%) scale(${s})`;
+}
+addEventListener('resize', escalar); escalar();
+
+const brl = v => v.toLocaleString('pt-BR', {minimumFractionDigits: 0, maximumFractionDigits: 0});
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, pai, texto){
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (texto !== undefined) n.textContent = texto;
+  if (pai) pai.appendChild(n);
+  return n;
+}
+const tip = document.getElementById('tooltip');
+const palco = document.getElementById('palco');
+function dica(e, html){
+  const r = palco.getBoundingClientRect(), esc = r.width / 1280;
+  tip.innerHTML = html; tip.style.display = 'block';
+  tip.style.left = ((e.clientX - r.left) / esc + 12) + 'px';
+  tip.style.top = ((e.clientY - r.top) / esc - 40) + 'px';
+}
+const fimDica = () => tip.style.display = 'none';
+
+// ---------- receita mensal (valores do banco, R$) ----------
+const mensal = [["2017-01",111798],["2017-02",234223],["2017-03",359199],["2017-04",340670],["2017-05",489338],
+  ["2017-06",421923],["2017-07",481605],["2017-08",554700],["2017-09",607400],["2017-10",648248],["2017-11",987765],
+  ["2017-12",726033],["2018-01",924645],["2018-02",826437],["2018-03",953356],["2018-04",973534],["2018-05",977545],
+  ["2018-06",856078],["2018-07",867953],["2018-08",838577]];
+(function(){
+  const W = 1184, H = 330, L = 70, R = 10, T = 20, B = 46;
+  const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, width: W, height: H}, document.getElementById('grafico-mensal'));
+  const max = 1000000, pw = W - L - R, ph = H - T - B, passo = pw / mensal.length, larg = passo - 14;
+  const y = v => T + ph - ph * v / max;
+  for (let g = 0; g <= max; g += 250000) {
+    el('line', {x1: L, x2: W - R, y1: y(g), y2: y(g), stroke: g ? '#eef2f5' : '#c3ccd5', 'stroke-width': 1}, svg);
+    el('text', {x: L - 8, y: y(g) + 4, 'text-anchor': 'end', 'font-size': 12, fill: '#5a6b7b'}, svg, g ? `${g / 1000} mil` : '0');
+  }
+  const nomes = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  mensal.forEach(([m, v], i) => {
+    const x = L + i * passo + 7, mes = +m.slice(5), h = y(0) - y(v);
+    const cor = m.startsWith('2017') ? '#4f8fb8' : '#123a5c';
+    // barra com topo arredondado (4px) ancorada na base
+    el('path', {d: `M${x},${y(0)} V${y(v) + 4} Q${x},${y(v)} ${x + 4},${y(v)} H${x + larg - 4} Q${x + larg},${y(v)} ${x + larg},${y(v) + 4} V${y(0)} Z`, fill: cor}, svg);
+    const alvo = el('rect', {x: x - 7, y: T, width: passo, height: ph, fill: 'transparent', style: 'cursor:default'}, svg);
+    alvo.addEventListener('mousemove', e => dica(e, `<b>${nomes[mes - 1]}/${m.slice(0, 4)}</b>: R$ ${brl(v)}`));
+    alvo.addEventListener('mouseleave', fimDica);
+    el('text', {x: x + larg / 2, y: y(0) + 17, 'text-anchor': 'middle', 'font-size': 12, fill: '#5a6b7b'}, svg, nomes[mes - 1]);
+    if (m === '2017-11') el('text', {x: x + larg / 2, y: y(v) - 8, 'text-anchor': 'middle', 'font-size': 12.5, 'font-weight': 700, fill: '#1d2733'}, svg, 'R$ 987,8 mil');
+  });
+  el('text', {x: L + 6 * passo, y: H - 6, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 600, fill: '#4f8fb8'}, svg, '2017');
+  el('text', {x: L + 16 * passo, y: H - 6, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 600, fill: '#123a5c'}, svg, '2018 (até agosto)');
+})();
+
+// ---------- barras horizontais ----------
+function barras(id, dados, formato, textoDica){
+  const max = Math.max(...dados.map(d => d[1])), alvo = document.getElementById(id);
+  textoDica = textoDica || (v => `R$ ${v.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`);
+  dados.forEach(([nome, v, extra]) => {
+    const linha = document.createElement('div'); linha.className = 'hbar';
+    linha.innerHTML = `<span>${nome}</span><div class="trilho"><span style="width:${100 * v / max}%"></span></div><span class="v">${formato(v, extra)}</span>`;
+    linha.addEventListener('mousemove', e => dica(e, `<b>${nome}</b>: ${textoDica(v)}`));
+    linha.addEventListener('mouseleave', fimDica);
+    alvo.appendChild(linha);
+  });
+}
+barras('regioes', [["Sudeste", 8623011.52, 65.4], ["Sul", 1895195.99, 14.4], ["Nordeste", 1491911.33, 11.3],
+  ["Centro-Oeste", 844960.64, 6.4], ["Norte", 325947.65, 2.5]], (v, p) => `${p.toLocaleString('pt-BR')}%`);
+barras('categorias', [["Beleza e saúde", 1229558], ["Relógios e presentes", 1163466], ["Cama, mesa e banho", 1022956],
+  ["Esporte e lazer", 952840], ["Informática", 888056]], v => `${(v / 1e6).toLocaleString('pt-BR', {maximumFractionDigits: 2})} mi`);
+barras('pagamentos', [["Cartão de crédito", 77.0], ["Boleto", 19.9], ["Voucher", 1.6], ["Cartão de débito", 1.5]],
+  v => `${v.toLocaleString('pt-BR')}%`, v => `${v.toLocaleString('pt-BR')}% dos pedidos`);
+
+// ---------- fluxo dos agentes ----------
+(function(){
+  const g = document.getElementById('fluxo');
+  const nos = [
+    ['Gestor', 'pergunta', ''],
+    ['Memória', 'completa a pergunta', 'continuidade'],
+    ['Orquestrador', 'classifica a intenção', ''],
+    ['Semântico / RAG', 'busca definições', 'campo_existe · métrica indisp.'],
+    ['Gerador de SQL', 'escreve o SQL', 'periodo · recorte · consulta pronta'],
+    ['Validador', 'confere o SQL', 'filtros · período'],
+    ['Execução', 'roda e redige', 'conferencia · resposta simples'],
+    ['Resposta', 'com fonte citada', ''],
+  ];
+  const Y = 180, Hn = 106, Wn = 128, passo = 148, x0 = 4;
+  const cx = i => x0 + i * passo + Wn / 2;
+  nos.forEach(([nome, papel, skills], i) => {
+    const x = x0 + i * passo, ponta = i === 0 || i === 7;
+    el('rect', {x, y: Y, width: Wn, height: Hn, rx: 10, fill: ponta ? '#f1f3f5' : '#fff', stroke: ponta ? '#7b8794' : '#1d6a96', 'stroke-width': 1.6}, g);
+    el('text', {x: x + Wn / 2, y: Y + 28, 'text-anchor': 'middle', 'font-weight': 700, 'font-size': 14.5, fill: '#123a5c'}, g, nome);
+    el('text', {x: x + Wn / 2, y: Y + 49, 'text-anchor': 'middle', fill: '#5a6b7b', 'font-size': 12.5}, g, papel);
+    skills.split(' · ').filter(Boolean).forEach((s, k) =>
+      el('text', {x: x + Wn / 2, y: Y + 68 + k * 14, 'text-anchor': 'middle', fill: '#1d6a96', 'font-size': 11.5}, g, s));
+    if (i < nos.length - 1) el('line', {x1: x + Wn, y1: Y + Hn / 2, x2: x + passo - 4, y2: Y + Hn / 2, stroke: '#7b8794', 'stroke-width': 1.6, 'marker-end': 'url(#a1)'}, g);
+  });
+  // atalhos acima (sem SQL)
+  const atalho = (de, ate, yTopo, rot, dx) => {
+    el('path', {d: `M${cx(de) + dx},${Y} V${yTopo} H${cx(ate) + dx} V${Y - 4}`, fill: 'none', stroke: '#2f7d57', 'stroke-width': 1.6, 'marker-end': 'url(#a3)'}, g);
+    el('text', {x: (cx(de) + cx(ate)) / 2, y: yTopo - 8, 'text-anchor': 'middle', fill: '#2f7d57', 'font-size': 12.5, 'font-weight': 600}, g, rot);
+  };
+  atalho(2, 7, 70, 'fora de escopo ou pergunta vaga: responde sem SQL', -18);
+  atalho(3, 7, 130, 'só definição, dado inexistente ou margem: responde com o dicionário', 18);
+  // loop de correção abaixo
+  const yb = Y + Hn;
+  el('path', {d: `M${cx(5)},${yb} V${yb + 40} H${cx(4) + 14} V${yb + 4}`, fill: 'none', stroke: '#b4461f', 'stroke-width': 1.6, 'marker-end': 'url(#a2)'}, g);
+  el('path', {d: `M${cx(6)},${yb} V${yb + 72} H${cx(4) - 14} V${yb + 4}`, fill: 'none', stroke: '#b4461f', 'stroke-width': 1.6, 'marker-end': 'url(#a2)'}, g);
+  el('text', {x: (cx(4) + cx(5)) / 2 + 6, y: yb + 33, 'text-anchor': 'middle', fill: '#b4461f', 'font-size': 12}, g, 'SQL rejeitado');
+  el('text', {x: cx(5) + 40, y: yb + 66, 'text-anchor': 'middle', fill: '#b4461f', 'font-size': 12}, g, 'erro no banco');
+  el('text', {x: cx(4) + 30, y: yb + 100, 'text-anchor': 'middle', fill: '#b4461f', 'font-size': 13, 'font-weight': 700}, g, 'loop de correção: o erro volta ao Gerador, até 3 tentativas');
+  // bancos
+  const banco = (i, nome, desc) => {
+    const yy = yb + 122;
+    el('rect', {x: cx(i) - 70, y: yy, width: 140, height: 46, rx: 8, fill: '#f4f7fa', stroke: '#d9e0e7'}, g);
+    el('text', {x: cx(i), y: yy + 19, 'text-anchor': 'middle', 'font-weight': 700, fill: '#123a5c', 'font-size': 13}, g, nome);
+    el('text', {x: cx(i), y: yy + 36, 'text-anchor': 'middle', fill: '#5a6b7b', 'font-size': 11.5}, g, desc);
+    // o schema dw fica deslocado para não cobrir a seta do loop que sai da Execução
+    const lx = cx(i) + (i === 6 ? 40 : 0);
+    el('line', {x1: lx, y1: yy, x2: lx, y2: yb + 4, stroke: '#9aa7b3', 'stroke-width': 1.3, 'stroke-dasharray': '4 4'}, g);
+  };
+  banco(1, 'schema chat', 'últimos 3 turnos');
+  banco(3, 'schema rag', 'dicionário semântico');
+  banco(6, 'schema dw', 'só leitura');
+})();
+
+mostrar(parseInt(location.hash.slice(1) || '1') - 1);
+</script>
+</body>
+</html>

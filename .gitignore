@@ -21,7 +21,10 @@ __pycache__/
 
 # Apresentacoes e material de estudo pessoal - nao sao parte do projeto
 # funcional, ficam so localmente
-docs/apresentacoes/
+docs/apresentacoes/*
+# exceto a apresentacao final, que vai para o GitHub (HTML, GIF e o .zip para download)
+!docs/apresentacoes/apresentacao_final/
+docs/apresentacoes/apresentacao_final/demo_capturas.json
 docs/estudo/
 docs/avaliacao/execucoes/
 
