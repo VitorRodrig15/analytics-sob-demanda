@@ -22,6 +22,13 @@ RELATIVOS = [
     (r"ano passado", ("2017-01-01", "2018-01-01", "ano passado (2017)")),
 ]
 
+# "primeiro semestre de 2018", "3º trimestre de 2017": (padrão do número, meses
+# de início, quantos meses). Visto em 09/12/2026: "primeiro semestre de 2018"
+# virava 2018 inteiro e o Validador rejeitava o SQL certo do Gerador.
+ORDINAIS = {"primeiro": 1, "1o": 1, "1": 1, "segundo": 2, "2o": 2, "2": 2,
+            "terceiro": 3, "3o": 3, "3": 3, "quarto": 4, "4o": 4, "4": 4}
+PARTE_DO_ANO = re.compile(r"\b(primeiro|segundo|terceiro|quarto|[1-4]o?)\s*(semestre|trimestre) (?:de )?(\d{4})\b")
+
 # Pistas de que há um segundo período ou um recorte menor que um mês: nesses
 # casos a skill não decide e o Gerador segue as regras do dicionário.
 NAO_DECIDE = (r"anterior|em relacao|comparad|compare|versus|\bvs\b|black friday|natal|"
@@ -47,6 +54,24 @@ def _mes(mes: int, ano: int) -> tuple[str, str, str]:
     return inicio.isoformat(), fim.isoformat(), f"{MESES[mes - 1].replace('marco', 'março')} de {ano}"
 
 
+def _parte_do_ano(ordinal: str, parte: str, ano: int) -> tuple[str, str, str] | None:
+    numero = ORDINAIS[ordinal]
+    meses = 6 if parte == "semestre" else 3
+    if (parte == "semestre" and numero > 2) or _ano(ano) is None:
+        return None
+    mes_inicio = (numero - 1) * meses + 1
+    inicio = date(ano, mes_inicio, 1)
+    fim = date(ano + (mes_inicio + meses > 12), (mes_inicio + meses - 1) % 12 + 1, 1)
+    descricao = f"{numero}º {parte} de {ano}"
+    # os dados vão até agosto de 2018
+    if fim > date(2018, 9, 1):
+        if inicio >= date(2018, 9, 1):
+            return None
+        fim = date(2018, 9, 1)
+        descricao += " (dados até agosto)"
+    return inicio.isoformat(), fim.isoformat(), descricao
+
+
 def resolver_periodo(pergunta: str) -> dict | None:
     """Devolve {inicio, fim, fim_inclusivo, descricao, origem, aviso} ou None
     quando a pergunta tem mais de um período ou um recorte que a skill não
@@ -56,6 +81,12 @@ def resolver_periodo(pergunta: str) -> dict | None:
         return None
 
     encontrados = []
+    for ordinal, parte, ano in PARTE_DO_ANO.findall(texto):
+        periodo = _parte_do_ano(ordinal, parte, int(ano))
+        if periodo is None:
+            return None
+        encontrados.append(periodo)
+    texto = PARTE_DO_ANO.sub(" ", texto)
     for mes_nome, ano in re.findall(rf"({'|'.join(MESES)}) de (\d{{4}})", texto):
         if _ano(int(ano)) is None:
             return None

@@ -58,7 +58,7 @@ LLM real.
 |---|---|---|
 | `continuidade` | Memória (antes do Orquestrador) | "E no Sudeste?" chegava sozinho e virava pedido de esclarecimento; agora vira pergunta completa usando a conversa (região, período e recorte por regra; referências como "disso" pela LLM) |
 | `periodo` | Gerador de SQL | A mesma pergunta dava valores diferentes porque a LLM escolhia as datas; agora o código fixa as datas (sem período citado: jan/2017 a ago/2018) |
-| `recorte` | Gerador de SQL | Pedido de valor total voltava agrupado; o código decide entre total e "por grupo" |
+| `recorte` | Gerador de SQL | Pedido de valor total voltava agrupado; o código decide entre total e "por grupo" (inclusive "todos os meses"), e a soma pedida junto é calculada pelo código |
 | `consulta_pronta` | Gerador de SQL | Pergunta simples sobre uma métrica do dicionário usa o SQL já validado, sem LLM |
 | `campo_existe` | Semântico / RAG | Dado que a base não tem (CNPJ, CPF, telefone...) era "inventado"; agora a resposta avisa e sugere o que existe |
 | `metrica_indisponivel` | Semântico / RAG | Margem, lucro, CMV e ROI precisam de custo, que a base não tem; responde sem tentar SQL |
@@ -84,7 +84,7 @@ e confere valor, intenção, texto e estabilidade entre as execuções.
 Tempo médio por etapa na última rodada: Orquestrador 1,07s · Semântico/RAG
 0,66s · Gerador de SQL 2,90s · Validador 0,01s · Execução e Resposta 2,77s.
 Relatório completo em [`docs/avaliacao/relatorio.md`](docs/avaliacao/relatorio.md).
-Além disso, 290 testes automatizados (pytest, sem chamar a LLM) protegem as
+Além disso, 315 testes automatizados (pytest, sem chamar a LLM) protegem as
 regras, as rotas e as skills.
 
 **Memória de conversa:** 9 conversas de 2 ou 3 turnos
@@ -295,7 +295,7 @@ outra. O botão de lápis no canto de cima faz o mesmo que `/nova`. Quando a per
 **7. Testes e avaliação (E7):**
 
 ```bash
-docker compose exec app python -m pytest                                   # 290 testes, sem LLM
+docker compose exec app python -m pytest                                   # 315 testes, sem LLM
 docker compose exec app python scripts/testes_manuais/avaliar_agentes.py   # avaliação com a LLM real (3 execuções por pergunta)
 docker compose exec app python scripts/testes_manuais/avaliar_conversas.py                 # memória: conversas com a LLM real
 docker compose exec app python scripts/testes_manuais/avaliar_conversas.py --sem-memoria   # linha de base, só o último turno
@@ -322,6 +322,10 @@ de esclarecimento.
 | Avaliação de conversas: 6 de 27 sem memória, 27 de 27 com memória | `docs/avaliacao/conversas.jsonl`, `scripts/testes_manuais/avaliar_conversas.py` |
 | O Gerador às vezes esquecia o filtro de região ("receita de 2017 no Sudeste" saiu com a receita total). A skill `filtros` passou a reprovar o SQL quando a região pedida não aparece nele, e o Gerador refaz | `scripts/agents/skills/filtros/` |
 | Manual de uso para o usuário final, com o fluxo dos agentes documentado | `docs/manual/Manual_de_Uso_Assistente_de_Dados.pdf` |
+
+**09/12/2026: recorte "todos os meses" e soma.** "Me traga dados da receita de todos os meses de 2017 e também a soma deles" respondia só o total do ano: a skill `recorte` não reconhecia "todos os meses" e proibia o agrupamento. Agora reconhece "todos os/todas as" para mês, região, estado, cidade, categoria, vendedor, trimestre e ano, e a soma pedida junto é calculada pelo código (não pela LLM), sem somar de novo uma linha de total que venha do SQL.
+
+**09/12/2026: bateria de analistas.** 30 perguntas no estilo de um time de analistas (meses com soma, outros recortes, cruzamentos, rankings, comparações, continuações), com valores esperados calculados direto no banco (`docs/avaliacao/analistas.jsonl`, gerado por `scripts/testes_manuais/montar_dataset_analistas.py`; rodar com `avaliar_conversas.py --dataset analistas`). A primeira rodada deu 20 de 30 e expôs 4 falhas de regra fixa, corrigidas: "somando" não era pedido de soma; "primeiro semestre de 2018" virava 2018 inteiro (agora a skill `periodo` entende semestre e trimestre numerados); "liste ... de jan a dez" saía como total; e a resposta dizia "não foram encontrados resultados para o Sudeste" quando o SQL filtrava a região mas o resultado não tinha coluna de região (agora o material avisa que o filtro foi aplicado). Ficam em aberto: cruzamento de duas dimensões (o Gerador inventa colunas), crescimento entre anos comparando 8 com 12 meses, estado do vendedor no lugar do cliente e, às vezes, o filtro de pedidos entregues esquecido.
 
 **03/12/2026: revisão de instalação do zero.** O passo a passo deste README foi
 refeito numa pasta nova, do clone até o chat respondendo, e estes pontos foram

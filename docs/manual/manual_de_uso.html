@@ -226,6 +226,7 @@
     <tr><td>"último trimestre", "últimos 3 meses"</td><td>01/06/2018 a 31/08/2018</td></tr>
     <tr><td>"último semestre", "últimos 6 meses"</td><td>01/03/2018 a 31/08/2018</td></tr>
     <tr><td>"últimos 12 meses"</td><td>01/09/2017 a 31/08/2018</td></tr>
+    <tr><td>"primeiro semestre de 2018", "3º trimestre de 2017"</td><td>os meses daquele semestre ou trimestre (em 2018, até agosto)</td></tr>
     <tr><td>nenhum período</td><td>01/01/2017 a 31/08/2018 (período confiável inteiro)</td></tr>
   </table>
   <p>Comparações ("2018 em relação a 2017") também funcionam. Nesse caso, o assistente compara os
@@ -238,7 +239,10 @@
   <h2>3.3 Recortes (por região, por mês...)</h2>
   <p>Para ver o resultado separado em grupos, use "por": <i>por região, por estado, por cidade,
     por categoria, por forma de pagamento, por vendedor, por mês, por trimestre, por ano</i>.
-    Sem "por", a resposta é um total só.</p>
+    "Todos os meses", "cada mês" e "todas as regiões" também funcionam. Sem nenhum desses, a
+    resposta é um total só.</p>
+  <p>Para ter os grupos e o total juntos, peça a soma na mesma pergunta, por exemplo <i>"Receita de
+    todos os meses de 2017 e a soma deles"</i>. A soma é calculada pelo sistema a partir das linhas.</p>
   <p>As regiões são <b>Norte, Nordeste, Centro-Oeste, Sul e Sudeste</b>. "Vendas por região" usa a
     região do <b>cliente</b>; para usar a do vendedor, diga "região do vendedor".</p>
 
@@ -551,7 +555,7 @@
     <tr><td><code>campo_existe</code></td><td>Semântico</td><td>Pedido de CPF, CNPJ, telefone etc. recebe aviso e alternativa, sem consulta.</td></tr>
     <tr><td><code>metrica_indisponivel</code></td><td>Semântico</td><td>Margem, lucro, CMV e ROI recebem explicação, sem consulta.</td></tr>
     <tr><td><code>periodo</code></td><td>Gerador</td><td>As datas vêm de regra fixa (tabela do capítulo 3.2), não da IA.</td></tr>
-    <tr><td><code>recorte</code></td><td>Gerador</td><td>Total quando a pergunta não tem "por"; agrupado quando tem.</td></tr>
+    <tr><td><code>recorte</code></td><td>Gerador</td><td>Total quando a pergunta não pede grupos; agrupado quando pede ("por mês", "todos os meses"). A soma pedida junto é calculada por código.</td></tr>
     <tr><td><code>consulta_pronta</code></td><td>Gerador</td><td>Pergunta simples usa a consulta oficial do dicionário, sem IA.</td></tr>
     <tr><td>checagem de período</td><td>Validador</td><td>Reprova a consulta que não usa as datas definidas pela skill de período.</td></tr>
     <tr><td><code>filtros</code></td><td>Validador</td><td>Reprova filtros que a pergunta não pediu (ex.: uma região copiada de outro exemplo) e região pedida que ficou fora da consulta.</td></tr>
@@ -684,7 +688,7 @@ docker compose exec app python scripts/testes_manuais/avaliar_agentes.py
 docker compose exec app python scripts/testes_manuais/avaliar_conversas.py</pre>
   <table>
     <tr><th style="width:40%">Verificação</th><th>Resultado mais recente</th></tr>
-    <tr><td>Testes automáticos (sem IA)</td><td>290 de 290 passando</td></tr>
+    <tr><td>Testes automáticos (sem IA)</td><td>315 de 315 passando</td></tr>
     <tr><td>Avaliação com IA real: 22 perguntas, 3 vezes cada</td><td>66 de 66 corretas (03/12/2026); tempo médio de 6,4 s por pergunta</td></tr>
     <tr><td>Avaliação de conversas: 9 conversas, 3 vezes cada</td><td>27 de 27 com memória (eram 6 de 27 sem memória)</td></tr>
   </table>

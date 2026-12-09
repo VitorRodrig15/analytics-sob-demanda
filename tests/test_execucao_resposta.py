@@ -121,3 +121,75 @@ def test_resultado_chega_formatado_para_a_llm():
     assert "4.786.465,60" in conteudo
     assert "Decimal(" not in conteudo
     assert ctx.resultado_execucao["linhas"][0]["receita"] == Decimal("4786465.60")  # estado intacto
+
+
+# soma pedida pelo gestor é calculada por código, não pela LLM
+from decimal import Decimal
+
+from execucao_resposta import soma_das_linhas
+
+MESES = [{"mes": "2017-01", "receita": Decimal("120312.87")},
+         {"mes": "2017-02", "receita": Decimal("247303.02")}]
+
+
+def test_soma_das_linhas_quando_a_pergunta_pede():
+    texto = soma_das_linhas("receita de todos os meses de 2017 e a soma deles", MESES)
+    assert "receita = 367.615,89" in texto and "2 linhas" in texto
+
+
+def test_sem_pedido_de_soma_nao_soma():
+    assert soma_das_linhas("receita de todos os meses de 2017", MESES) is None
+
+
+def test_uma_linha_so_nao_soma():
+    assert soma_das_linhas("qual a soma da receita?", MESES[:1]) is None
+
+
+def test_coluna_de_grupo_numerica_nao_e_somada_e_contagem_fica_inteira():
+    linhas = [{"mes": 1, "pedidos": 10}, {"mes": 2, "pedidos": 20000}]
+    texto = soma_das_linhas("total de pedidos por mês", linhas)
+    assert "pedidos = 20.010" in texto and "mes =" not in texto
+
+
+def test_soma_entra_no_material_e_passa_na_conferencia():
+    from execucao_resposta import material_da_resposta
+    from skills.conferencia import conferir
+    from state import AgentContext
+    ctx = AgentContext(pergunta="receita de todos os meses de 2017 e a soma deles", intencao="dado",
+                       resultado_execucao={"colunas": ["mes", "receita"], "linhas": MESES, "total_retornado": 2})
+    assert conferir("A soma dos meses foi 367.615,89.", material_da_resposta(ctx)) == []
+
+
+def test_linha_de_total_vinda_do_sql_nao_e_somada_de_novo():
+    # 09/12: o Gerador fez UNION com uma linha TOTAL e a soma saiu dobrada
+    linhas = MESES + [{"mes": "2017-03", "receita": Decimal("100")},
+                      {"mes": None, "receita": Decimal("367715.89")}]
+    assert soma_das_linhas("receita de todos os meses e a soma deles", linhas) is None
+
+
+def test_coluna_com_total_repetido_em_todas_as_linhas_nao_e_somada():
+    # o Gerador às vezes traz SUM(...) OVER () como coluna extra
+    linhas = [dict(l, total_2017=Decimal("367615.89")) for l in MESES]
+    texto = soma_das_linhas("receita de todos os meses e a soma deles", linhas)
+    assert "receita = 367.615,89" in texto and "total_2017" not in texto
+
+
+def test_somando_tambem_pede_soma():
+    assert soma_das_linhas("Receita mensal de 2017, somando tudo no final", MESES)
+
+
+def test_aviso_de_filtro_de_regiao_quando_o_sql_filtrou():
+    from execucao_resposta import filtro_de_regiao_aplicado
+    sql = "SELECT mes, receita FROM x WHERE c.customer_region = 'Sudeste' GROUP BY 1"
+    aviso = filtro_de_regiao_aplicado("Receita por mês do Sudeste em 2018", sql)
+    assert "região Sudeste" in aviso
+    assert filtro_de_regiao_aplicado("Receita por mês em 2018", sql) is None
+    assert filtro_de_regiao_aplicado("Receita do Sudeste", "SELECT 1") is None
+
+
+def test_aviso_de_regiao_entra_no_material():
+    from state import AgentContext
+    ctx = AgentContext(pergunta="Receita por mês do Sudeste em 2018", intencao="dado",
+                       sql_gerado="SELECT 1 WHERE c.customer_region = 'Sudeste'",
+                       resultado_execucao={"colunas": ["mes", "receita"], "linhas": MESES, "total_retornado": 2})
+    assert "já filtrou a região Sudeste" in _montar_user_content(ctx)

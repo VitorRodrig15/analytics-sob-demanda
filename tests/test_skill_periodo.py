@@ -108,3 +108,26 @@ def test_no_validador_rejeita_sql_fora_do_periodo_da_skill():
     assert ctx.validacao_ok is False
     assert ctx.tentativas == 1
     assert "'2017-01-01'" in ctx.motivo_rejeicao
+
+
+# semestre e trimestre numerados (09/12/2026: "primeiro semestre de 2018"
+# virava 2018 inteiro e o Validador rejeitava o SQL certo)
+@pytest.mark.parametrize("pergunta, inicio, fim", [
+    ("Receita mês a mês no primeiro semestre de 2018, com o total", "2018-01-01", "2018-07-01"),
+    ("Receita do 2º semestre de 2017", "2017-07-01", "2018-01-01"),
+    ("Pedidos do 1º trimestre de 2017", "2017-01-01", "2017-04-01"),
+    ("Pedidos do quarto trimestre de 2017", "2017-10-01", "2018-01-01"),
+    ("Receita do terceiro trimestre de 2018", "2018-07-01", "2018-09-01"),
+    ("Receita do segundo semestre de 2018", "2018-07-01", "2018-09-01"),
+])
+def test_semestre_e_trimestre_numerados(pergunta, inicio, fim):
+    periodo = resolver_periodo(pergunta)
+    assert (periodo["inicio"], periodo["fim"]) == (inicio, fim)
+
+
+def test_trimestre_sem_dados_nao_decide():
+    assert resolver_periodo("Receita do 4º trimestre de 2018") is None
+
+
+def test_ultimo_semestre_continua_relativo():
+    assert resolver_periodo("Receita do último semestre")["inicio"] == "2018-03-01"

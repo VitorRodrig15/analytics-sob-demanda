@@ -30,6 +30,8 @@ início e abertos no fim.
 | 2018 | 2018-01-01 | 2018-09-01 |
 | 2016 | 2016-01-01 | 2017-01-01 (com aviso de volume pequeno) |
 | nome do mês + ano | primeiro dia do mês | primeiro dia do mês seguinte |
+| 1º/2º semestre de ANO ("primeiro semestre de 2018") | jan ou jul | jul ou jan seguinte (2018: no máximo 2018-09-01) |
+| 1º a 4º trimestre de ANO ("terceiro trimestre de 2017") | primeiro mês do trimestre | mês seguinte ao fim do trimestre (2018: no máximo 2018-09-01; 4º tri de 2018 não decide) |
 | nenhum período | 2017-01-01 | 2018-09-01 (padrão) |
 
 ## Quando a skill não decide

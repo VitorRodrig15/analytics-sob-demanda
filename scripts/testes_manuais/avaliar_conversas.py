@@ -31,6 +31,7 @@ from datetime import datetime
 
 from avaliar_agentes import EXECUCOES, PASTA, verificar
 
+# --dataset analistas troca os dois: analistas.jsonl e relatorio_analistas.md
 DATASET = PASTA / "conversas.jsonl"
 RELATORIO = PASTA / "relatorio_conversas.md"
 
@@ -110,12 +111,17 @@ def main() -> None:
     parser.add_argument("--repeticoes", type=int, default=3)
     parser.add_argument("--paralelo", type=int, default=2)
     parser.add_argument("--so", nargs="*")
+    parser.add_argument("--dataset", default="conversas", help="nome do .jsonl em docs/avaliacao")
     args = parser.parse_args()
+
+    global DATASET, RELATORIO
+    DATASET = PASTA / f"{args.dataset}.jsonl"
+    RELATORIO = PASTA / f"relatorio_{args.dataset}.md"
 
     itens = carregar(args.so)
     com_memoria = not args.sem_memoria
     modo = "Com memória" if com_memoria else "Sem memória"
-    nome = "conversas_" + ("memoria_" if com_memoria else "base_") + datetime.now().strftime("%Y-%m-%d_%H%M")
+    nome = f"{args.dataset}_" + ("memoria_" if com_memoria else "base_") + datetime.now().strftime("%Y-%m-%d_%H%M")
     EXECUCOES.mkdir(parents=True, exist_ok=True)
 
     tarefas = [(item, n) for item in itens for n in range(args.repeticoes)]

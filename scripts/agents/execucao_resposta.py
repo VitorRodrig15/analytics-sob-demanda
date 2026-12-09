@@ -24,6 +24,7 @@ Uso como módulo:
 import logging
 import os
 import re
+import unicodedata
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -32,6 +33,7 @@ from openai import OpenAI
 
 from prompt_base import PERFIL_VORTEX
 from skills import instrucao
+from skills.filtros.conferir_filtros import regioes_da_pergunta
 from state import AgentContext
 from tools import ERRO_CONEXAO, agent_database_url, erro_de_conexao
 
@@ -156,6 +158,64 @@ def _contexto_sem_sql(contexto_rag: list[dict]) -> list[dict]:
     ]
 
 
+# Pedido de soma ou total junto com um resultado de várias linhas ("receita de
+# todos os meses de 2017 e a soma deles"). A soma é feita aqui, por código: se
+# a LLM somasse sozinha, a skill de conferência reprovaria o número (ele não
+# está no resultado do banco) e a conta poderia sair errada.
+PEDE_SOMA = re.compile(r"\b(soma|somad[oa]s?|somar|somando|some|somem|somatorio|total|totais|totaliz\w*)\b")
+# colunas que identificam o grupo, não são valores: somar mês ou ano não faz sentido
+COLUNA_DE_GRUPO = re.compile(r"(^|_)(mes|ano|trimestre|month|year|quarter|id|cep|prefixo|dia|semana)($|_)")
+
+
+def soma_das_linhas(pergunta: str, linhas: list[dict]) -> str | None:
+    """Texto com a soma de cada coluna numérica, ou None quando a pergunta
+    não pede soma ou o resultado tem uma linha só."""
+    texto = unicodedata.normalize("NFKD", pergunta).encode("ascii", "ignore").decode().lower()
+    if len(linhas) < 2 or not PEDE_SOMA.search(texto):
+        return None
+    somas = []
+    for coluna in linhas[0]:
+        valores = [linha.get(coluna) for linha in linhas]
+        numericos = all(isinstance(v, (int, float, Decimal)) and not isinstance(v, bool) for v in valores)
+        if not numericos or COLUNA_DE_GRUPO.search(coluna.lower()):
+            continue
+        # mesmo valor em todas as linhas: é um total repetido (SUM() OVER ()),
+        # não um valor por linha. Somar daria 12 vezes o total
+        if len(set(valores)) == 1:
+            continue
+        # contagem continua inteira (4669, não 4.669,00)
+        total = sum(valores) if all(isinstance(v, int) for v in valores) else sum(Decimal(str(v)) for v in valores)
+        # o SQL já trouxe uma linha de total (UNION/ROLLUP): o maior valor é a
+        # soma dos outros. Somar de novo dobraria o resultado
+        maior = max(Decimal(str(v)) for v in valores)
+        if len(valores) > 2 and maior * 2 == Decimal(str(total)):
+            continue
+        somas.append(f"{coluna} = {formatar_valor(total)}")
+    if not somas:
+        return None
+    return (
+        f"Soma das {len(linhas)} linhas, calculada pelo sistema (o gestor pediu a "
+        f"soma/total; use exatamente este valor, não some por conta própria): "
+        + "; ".join(somas) + ". Mostre primeiro o valor de cada linha e a soma no final: "
+        "o gestor pediu as duas coisas."
+    )
+
+
+def filtro_de_regiao_aplicado(pergunta: str, sql: str | None) -> str | None:
+    """Aviso de que o SQL já filtrou a região pedida. Sem ele, a LLM via um
+    resultado só com mês e receita, não achava a região nas colunas e
+    respondia "não foram encontrados resultados para o Sudeste" (09/12/2026)."""
+    if not sql:
+        return None
+    regioes = [r for r in regioes_da_pergunta(pergunta) if f"'{r.lower()}'" in sql.lower()]
+    if not regioes:
+        return None
+    nomes = ", ".join(regioes)
+    return (f"A consulta já filtrou a região {nomes} no SQL: todas as linhas acima são só dessa "
+            "região, mesmo que o resultado não tenha uma coluna de região. Apresente os valores "
+            f"como sendo da região {nomes}.")
+
+
 def _montar_user_content(ctx: AgentContext) -> str:
     """Monta a mensagem de usuário pra LLM, ramificando por ctx.intencao /
     ctx.resultado_execucao / ctx.tentativas - sem nenhuma chamada de LLM."""
@@ -253,6 +313,12 @@ def _montar_user_content(ctx: AgentContext) -> str:
                 f"colunas: {ctx.resultado_execucao.get('colunas')}\n"
                 f"linhas: {formatadas}"
             )
+            filtro = filtro_de_regiao_aplicado(ctx.pergunta, ctx.sql_gerado)
+            if filtro:
+                partes.append(filtro)
+            soma = soma_das_linhas(ctx.pergunta, linhas)
+            if soma:
+                partes.append(soma)
         if contexto:
             partes.append(
                 "Contexto do dicionário semântico usado para a fórmula/"
