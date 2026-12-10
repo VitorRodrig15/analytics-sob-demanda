@@ -1,10 +1,20 @@
-# Analytics sob Demanda — Data Q&A Copilot
+# Analytics sob Demanda: Data Q&A Copilot
 
 Sistema multi-agente de analytics conversacional com RAG, desenvolvido para o
 **Plano de Treinamento Técnico Corporativo** da DELL ("Designing Multi-Agent
 Systems", de Victor Dibia). Projeto: **Analytics sob Demanda (Business Data Q&A)**.
 
-**Início:** 22/10/2026 · **Status:** E1 a E7 concluídas; apresentação final em 08/12
+**Início:** 22/10/2026 · **Conclusão:** 10/12/2026 · **Status:** ✅ projeto concluído (E1 a E7 e apresentação final)
+
+## Materiais do projeto
+
+| Material | Para quem | Onde |
+|---|---|---|
+| Manual de uso (PDF, 22 páginas): como perguntar, métricas, mensagens do sistema e o fluxo dos agentes | Usuário final (gestor) | [`docs/manual/Manual_de_Uso_Assistente_de_Dados.pdf`](docs/manual/Manual_de_Uso_Assistente_de_Dados.pdf) |
+| Apresentação final (18 slides em HTML): problema da Vortex, dados da empresa, fluxo dos agentes, demonstrações reais e resultados | Banca e gestores | [`apresentacao_final.zip`](docs/apresentacoes/apresentacao_final/apresentacao_final.zip) (baixe, descompacte e abra o HTML) |
+| Relatórios de avaliação e datasets com valores conferidos no banco | Time técnico | [`docs/avaliacao/`](docs/avaliacao/) |
+| Histórico das 7 entregas semanais | Time técnico | [`docs/entregas/`](docs/entregas/) |
+| Passo a passo para rodar do zero | Quem for instalar | [Como rodar o projeto](#como-rodar-o-projeto) |
 
 ## Demonstração
 
@@ -99,11 +109,32 @@ As 6 que já acertavam sem memória são as trocas de assunto (o último turno j
 uma pergunta completa). Relatório em
 [`docs/avaliacao/relatorio_conversas.md`](docs/avaliacao/relatorio_conversas.md).
 
-**Limites conhecidos:** o dataset de avaliação é pequeno (fecha os erros
-conhecidos, não prova que não haverá novos); a memória usa só os últimos 3
-turnos, e continuações que não são troca de região, período ou recorte dependem
-da LLM para reescrever a pergunta; perguntas complexas ainda dependem da LLM (~10s); a primeira chamada de
-embeddings após um tempo parado é mais lenta.
+**Bateria de analistas:** 30 perguntas no estilo de um time de BI (meses com
+soma, recortes com total, cruzamentos, rankings, comparações e continuações),
+com valores calculados direto no banco
+([`docs/avaliacao/analistas.jsonl`](docs/avaliacao/analistas.jsonl)). A
+primeira rodada deu **20 de 30** e expôs 4 falhas de regra fixa, corrigidas no
+mesmo dia; as perguntas afetadas passaram nas novas rodadas. O que ficou em
+aberto está em [Limites e próximos passos](#limites-e-próximos-passos).
+
+## Limites e próximos passos
+
+O que a avaliação mostrou que ainda não está resolvido:
+
+| Limite | Exemplo | Próximo passo |
+|---|---|---|
+| Agrupar por duas dimensões ao mesmo tempo | "Receita por região e por mês": o Gerador inventa colunas | Skill de recorte com mais de uma dimensão e exemplo de SQL no dicionário |
+| Crescimento entre anos | Compara 8 meses de 2018 com 12 de 2017 (21% em vez de 141%) | Regra fixa para usar os mesmos meses nos dois anos |
+| "Estado" sem qualificação | "Top 5 estados por receita" usou o estado do vendedor | Definir o padrão (cliente, como em região) no dicionário |
+| Filtro de pedidos entregues | Às vezes esquecido, e o Validador não pega | Validador exigir o filtro nas métricas que pedem |
+| Perguntas de CPF | Vão para "fora de escopo" em vez de "dado inexistente" | Ajustar o Orquestrador |
+| Resultado grande | "Margem por categoria" às vezes estoura o limite de tokens | Resumir o resultado antes de enviar à LLM |
+
+Limites de desenho: os datasets de avaliação são pequenos (fecham os erros
+conhecidos, não provam que não haverá novos); a memória usa só os últimos 3
+turnos; perguntas complexas ainda dependem da LLM (cerca de 10 s); a primeira
+chamada de embeddings após um tempo parado é mais lenta; não há login por
+usuário nem gráficos na resposta.
 
 ## Stack técnico
 
@@ -144,7 +175,7 @@ gerados, exemplos de execução, prints de resultado).
 | E5 | Sistema Multi-Agente Orquestrado | 17/11 – 21/11 | ✅ Concluída | [docs/entregas/E5](docs/entregas/E5/README.md) |
 | E6 | API e Interface do Usuário | 24/11 – 28/11 | ✅ Concluída | [docs/entregas/E6](docs/entregas/E6/README.md) |
 | E7 | Testes, Avaliação e Documentação | 01/12 – 05/12 | ✅ Concluída | [docs/avaliacao](docs/avaliacao/relatorio.md) |
-| — | Apresentação Final | 08/12 – 12/12 | ⏳ Em breve | — |
+| — | Apresentação Final | 08/12 – 12/12 | ✅ Concluída | [docs/apresentacoes/apresentacao_final](docs/apresentacoes/apresentacao_final/apresentacao_final.zip) |
 
 ## Estrutura do repositório
 
@@ -164,7 +195,9 @@ gerados, exemplos de execução, prints de resultado).
 │   └── testes_manuais/              → scripts de avaliação que rodam a LLM de verdade (não são pytest)
 ├── tests/                           → testes automatizados (pytest), sem chamar a LLM
 ├── docs/                            → relatórios gerados pelos scripts + pasta entregas/ com o histórico semanal
-│   ├── avaliacao/                   → dataset de avaliação e relatório (acertos e tempo por etapa)
+│   ├── avaliacao/                   → datasets de avaliação (perguntas, conversas, analistas) e relatórios
+│   ├── manual/                      → manual de uso em PDF (e o HTML de origem)
+│   ├── apresentacoes/apresentacao_final/ → apresentação final (HTML, GIF e .zip para download)
 │   └── assets/                      → GIF de demonstração
 └── data/                            → dados brutos e processados (fora do Git, ver .gitignore)
 ```
