@@ -94,7 +94,7 @@ e confere valor, intenção, texto e estabilidade entre as execuções.
 Tempo médio por etapa na última rodada: Orquestrador 1,07s · Semântico/RAG
 0,66s · Gerador de SQL 2,90s · Validador 0,01s · Execução e Resposta 2,77s.
 Relatório completo em [`docs/avaliacao/relatorio.md`](docs/avaliacao/relatorio.md).
-Além disso, 315 testes automatizados (pytest, sem chamar a LLM) protegem as
+Além disso, 332 testes automatizados (pytest, sem chamar a LLM) protegem as
 regras, as rotas e as skills.
 
 **Memória de conversa:** 9 conversas de 2 ou 3 turnos
@@ -124,11 +124,11 @@ O que a avaliação mostrou que ainda não está resolvido:
 | Limite | Exemplo | Próximo passo |
 |---|---|---|
 | Agrupar por duas dimensões ao mesmo tempo | "Receita por região e por mês": o Gerador inventa colunas | Skill de recorte com mais de uma dimensão e exemplo de SQL no dicionário |
-| Crescimento entre anos | Compara 8 meses de 2018 com 12 de 2017 (21% em vez de 141%) | Regra fixa para usar os mesmos meses nos dois anos |
 | "Estado" sem qualificação | "Top 5 estados por receita" usou o estado do vendedor | Definir o padrão (cliente, como em região) no dicionário |
 | Filtro de pedidos entregues | Às vezes esquecido, e o Validador não pega | Validador exigir o filtro nas métricas que pedem |
 | Perguntas de CPF | Vão para "fora de escopo" em vez de "dado inexistente" | Ajustar o Orquestrador |
-| Resultado grande | "Margem por categoria" às vezes estoura o limite de tokens | Resumir o resultado antes de enviar à LLM |
+| Resultado grande | "Margem por categoria" às vezes estoura o limite de tokens; a resposta mostra só as 50 primeiras linhas (com aviso) | Resumir o resultado antes de enviar à LLM |
+| Avaliação circular | O 66/66 foi medido nas perguntas que originaram as regras | Placar final da bateria de analistas no código atual |
 
 Limites de desenho: os datasets de avaliação são pequenos (fecham os erros
 conhecidos, não provam que não haverá novos); a memória usa só os últimos 3
@@ -328,7 +328,7 @@ outra. O botão de lápis no canto de cima faz o mesmo que `/nova`. Quando a per
 **7. Testes e avaliação (E7):**
 
 ```bash
-docker compose exec app python -m pytest                                   # 315 testes, sem LLM
+docker compose exec app python -m pytest                                   # 332 testes, sem LLM
 docker compose exec app python scripts/testes_manuais/avaliar_agentes.py   # avaliação com a LLM real (3 execuções por pergunta)
 docker compose exec app python scripts/testes_manuais/avaliar_conversas.py                 # memória: conversas com a LLM real
 docker compose exec app python scripts/testes_manuais/avaliar_conversas.py --sem-memoria   # linha de base, só o último turno
@@ -341,6 +341,15 @@ docker compose exec app python scripts/testes_manuais/avaliar_conversas.py --sem
 ## Atualizações
 
 Melhorias feitas depois das entregas, a partir de revisões do projeto.
+
+**16/12/2026: correções da avaliação do supervisor.** A avaliação externa apontou respostas erradas sem aviso; quatro foram corrigidas:
+
+- *Corte em 50 linhas.* A consulta vinha com `LIMIT 50`, e a soma pedida usava só essas linhas: "receita por categoria em 2018 e o total" (73 categorias) dava um total 36% abaixo do real. Agora a execução lê até 5.000 linhas, soma todas e só depois corta em 50 para a LLM, que avisa "50 de 73". Com o resultado acima de 5.000 linhas, a resposta diz que a soma não pôde ser calculada. Conferido com o modelo real: total de R$ 7.218.125,12, igual à receita de 2018.
+- *Crescimento entre anos.* "Quanto a receita cresceu de 2017 para 2018?" comparava 2017 inteiro com jan a ago de 2018. A skill `periodo` agora corta os dois anos em jan a ago (`resolver_comparacao`), e o Validador recusa o SQL que não usar os mesmos meses.
+- *Modelo reserva.* Se o modelo principal estiver indisponível (503, modelo retirado, timeout), a mesma chamada vai para `LLM_MODEL_RESERVA` (`scripts/agents/cliente_llm.py`). Conferido derrubando o modelo principal.
+- *`/health` de verdade.* Antes respondia "ok" sem olhar o banco; agora consulta os dados (schema `dw`, role de leitura) e as conversas (schema `chat`) e responde 503 quando algum falha.
+
+Junto veio um ajuste: uma coluna com o mesmo valor em todas as linhas (total da janela, `SUM() OVER ()`) aparece uma vez só, não ao lado de cada linha. Os testes foram de 315 para 332.
 
 **08/12/2026: memória de conversa.** Antes, cada mensagem chegava sozinha aos
 agentes: "E no Sudeste?" depois de "Qual foi a receita de 2017?" virava pedido

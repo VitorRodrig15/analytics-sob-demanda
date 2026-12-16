@@ -79,6 +79,7 @@ def gerar_sql(
     client: OpenAI,
     periodo: dict | None = None,
     recorte: dict | None = None,
+    comparacao: dict | None = None,
 ) -> str:
     """Gera a consulta SQL a partir da pergunta e do contexto já buscado.
     Não executa nem valida - só escreve a string, limpa de markdown se vier."""
@@ -88,6 +89,8 @@ def gerar_sql(
     )
     if periodo is not None:
         user_content += "\n\n" + instrucao("periodo", **periodo)
+    if comparacao is not None:
+        user_content += "\n\n" + instrucao("periodo", variante="comparacao", **comparacao)
     if recorte is not None:
         user_content += "\n\n" + instrucao(
             "recorte", variante=recorte["tipo"], lista=", ".join(recorte["dimensoes"])

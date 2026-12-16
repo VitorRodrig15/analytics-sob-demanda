@@ -108,3 +108,17 @@ def test_falha_no_banco_de_conversas_vira_503_sem_detalhe(cliente):
     r = http.post("/conversas")
     assert r.status_code == 503
     assert "172.18" not in r.text
+
+
+# /health confere o banco de verdade (avaliação de 16/12/2026)
+def test_health_com_banco_no_ar():
+    r = TestClient(api.app).get("/health")
+    assert r.status_code == 200
+    assert r.json() == {"status": "ok", "dados": "ok", "conversas": "ok"}
+
+
+def test_health_sem_banco_responde_503():
+    with patch("api._checar_dados", side_effect=OSError("sem conexão")):
+        r = TestClient(api.app).get("/health")
+    assert r.status_code == 503
+    assert r.json()["status"] == "degradado" and r.json()["dados"] == "indisponivel"

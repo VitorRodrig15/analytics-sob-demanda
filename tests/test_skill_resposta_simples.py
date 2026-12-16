@@ -90,3 +90,15 @@ def test_cita_so_a_fonte_principal():
     texto = montar_resposta_simples(ctx)
     assert "Fonte: Número de pedidos." in texto
     assert "Entregas no prazo" not in texto
+
+
+def test_resposta_simples_informa_os_periodos_comparados():
+    from skills.periodo import resolver_comparacao
+    from skills.resposta_simples import montar_resposta_simples
+    from state import AgentContext
+    ctx = AgentContext(pergunta="Quanto a receita cresceu de 2017 para 2018?", intencao="dado",
+                       comparacao=resolver_comparacao("Quanto a receita cresceu de 2017 para 2018?"),
+                       resultado_execucao={"colunas": ["crescimento_receita"],
+                                           "linhas": [{"crescimento_receita": 4224668.99}], "total_retornado": 1})
+    texto = montar_resposta_simples(ctx)
+    assert "jan a ago de 2017 contra jan a ago de 2018" in texto

@@ -16,12 +16,17 @@ Regras, nessa ordem:
    métrica pedem (skill de filtros).
 """
 
+import re
 from dataclasses import dataclass
 
 import sqlglot
 from sqlglot import exp
 
 from skills.filtros import conferir_filtros
+
+
+MESES_ATE_AGOSTO = (r"(extract\s*\(\s*month\b|date_part\s*\(\s*'month')[^<>=]*?\)\s*"
+                    r"(<=\s*8|<\s*9|between\s+1\s+and\s+8)\b")
 
 
 @dataclass
@@ -35,6 +40,7 @@ def validar_sql(
     periodo: dict | None = None,
     pergunta: str | None = None,
     contexto_rag: list[dict] | None = None,
+    comparacao: dict | None = None,
 ) -> ValidacaoResultado:
     try:
         statements = sqlglot.parse(sql, read="postgres")
@@ -121,6 +127,22 @@ def validar_sql(
                     "Periodo diferente do resolvido pela skill de periodo: use "
                     f"o.order_purchase_timestamp >= '{periodo['inicio']}' AND "
                     f"o.order_purchase_timestamp < '{periodo['fim']}'"
+                ),
+            )
+
+    if comparacao is not None:
+        # 2017 contra 2018: os dois anos nos mesmos meses (skill de período)
+        literais = {lit.this for lit in statement.find_all(exp.Literal) if lit.is_string}
+        datas = [comparacao[c] for c in ("inicio_a", "fim_a", "inicio_b", "fim_b")]
+        # mesmos meses também por EXTRACT(MONTH ...) <= 8, que é equivalente
+        meses_cortados = re.search(MESES_ATE_AGOSTO, sql, re.IGNORECASE)
+        if not set(datas) <= literais and not meses_cortados:
+            return ValidacaoResultado(
+                ok=False,
+                motivo=(
+                    "Comparacao entre anos com meses diferentes: use "
+                    f"'{datas[0]}' a '{datas[1]}' para {comparacao['ano_a']} e "
+                    f"'{datas[2]}' a '{datas[3]}' para {comparacao['ano_b']} (fim aberto, mesmos meses)"
                 ),
             )
 

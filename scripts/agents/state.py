@@ -16,6 +16,7 @@ class AgentContext:
     resposta_final: str = ""
     tentativas: int = 0
     periodo: dict | None = None  # skill de período (skills/periodo)
+    comparacao: dict | None = None  # 2017 contra 2018 nos mesmos meses (skills/periodo)
     recorte: dict | None = None  # skill total vs grupo (skills/recorte)
     impedimento: dict | None = None  # skills campo_existe e metrica_indisponivel
     historico: list[str] = field(default_factory=list)

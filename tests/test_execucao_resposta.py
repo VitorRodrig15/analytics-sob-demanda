@@ -193,3 +193,49 @@ def test_aviso_de_regiao_entra_no_material():
                        sql_gerado="SELECT 1 WHERE c.customer_region = 'Sudeste'",
                        resultado_execucao={"colunas": ["mes", "receita"], "linhas": MESES, "total_retornado": 2})
     assert "já filtrou a região Sudeste" in _montar_user_content(ctx)
+
+
+# resultado com mais de 50 linhas: a LLM recebe 50, mas a contagem e a soma
+# usam o resultado inteiro (avaliação de 16/12/2026: 73 categorias, total 36% abaixo)
+def test_executar_sql_corta_em_50_mas_conta_e_soma_tudo():
+    sql = "SELECT n AS dia, n * 10 AS receita FROM generate_series(1, 73) AS n"
+    resultado, erro = executar_sql(sql)
+    assert erro is None
+    assert len(resultado["linhas"]) == 50
+    assert resultado["truncado"] is True
+    assert resultado["total_linhas"] == 73
+    assert resultado["somas"] == {"receita": 10 * 73 * 74 // 2}
+
+
+def test_executar_sql_sem_corte_nao_marca_truncado():
+    resultado, _ = executar_sql("SELECT n FROM generate_series(1, 10) AS n")
+    assert resultado["truncado"] is False and "somas" not in resultado
+
+
+def test_soma_de_resultado_cortado_usa_o_total_completo():
+    resultado = {"linhas": MESES, "truncado": True, "total_linhas": 73,
+                 "somas": {"receita": Decimal("7218125.12")}}
+    texto = soma_das_linhas("receita por categoria e o total", MESES, resultado)
+    assert "73 linhas" in texto and "receita = 7.218.125,12" in texto
+
+
+def test_soma_acima_do_limite_de_leitura_nao_informa_total():
+    resultado = {"linhas": MESES, "truncado": True, "acima_do_limite_de_leitura": True}
+    texto = soma_das_linhas("receita por cliente e o total", MESES, resultado)
+    assert "Não informe nenhum total" in texto
+
+
+def test_aviso_de_corte_entra_no_material():
+    ctx = AgentContext(pergunta="receita por categoria em 2018", intencao="dado",
+                       resultado_execucao={"colunas": ["mes", "receita"], "linhas": MESES,
+                                           "total_retornado": 2, "truncado": True, "total_linhas": 73})
+    assert "mostrando 2 de 73 linhas" in _montar_user_content(ctx)
+
+
+def test_coluna_repetida_sai_das_linhas_e_aparece_uma_vez():
+    linhas = [dict(l, total_receita=Decimal("367615.89")) for l in MESES]
+    ctx = AgentContext(pergunta="receita por mês de 2017", intencao="dado",
+                       resultado_execucao={"colunas": ["mes", "receita", "total_receita"],
+                                           "linhas": linhas, "total_retornado": 2})
+    conteudo = _montar_user_content(ctx)
+    assert conteudo.count("367.615,89") == 1 and "mostre uma vez só" in conteudo

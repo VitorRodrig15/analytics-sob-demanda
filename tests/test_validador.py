@@ -155,3 +155,26 @@ def test_sem_periodo_resolvido_nao_confere_datas():
 def test_regra_de_seguranca_vem_antes_do_periodo():
     r = validar_sql("DELETE FROM dw.orders", periodo=PERIODO_2017)
     assert r.ok is False and "periodo" not in r.motivo.lower()
+
+
+def test_comparacao_entre_anos_exige_os_mesmos_meses():
+    from skills.periodo import resolver_comparacao
+    c = resolver_comparacao("Quanto a receita cresceu de 2017 para 2018?")
+    desigual = ("SELECT SUM(p.payment_value) FILTER (WHERE o.order_purchase_timestamp >= '2017-01-01' "
+                "AND o.order_purchase_timestamp < '2018-01-01') AS r2017, SUM(p.payment_value) FILTER "
+                "(WHERE o.order_purchase_timestamp >= '2018-01-01' AND o.order_purchase_timestamp < '2018-09-01') "
+                "AS r2018 FROM dw.orders o JOIN dw.order_payments p ON p.order_id = o.order_id")
+    r = validar_sql(desigual, comparacao=c)
+    assert not r.ok and "mesmos meses" in r.motivo
+    igual = desigual.replace("< '2018-01-01'", "< '2017-09-01'")
+    assert validar_sql(igual, comparacao=c).ok
+
+
+def test_comparacao_aceita_extract_month_ate_agosto():
+    from skills.periodo import resolver_comparacao
+    c = resolver_comparacao("Quanto a receita cresceu de 2017 para 2018?")
+    sql = ("SELECT SUM(CASE WHEN EXTRACT(YEAR FROM o.order_purchase_timestamp) = 2018 THEN oi.price END) "
+           "FROM dw.orders o JOIN dw.order_items oi ON oi.order_id = o.order_id "
+           "WHERE EXTRACT(MONTH FROM o.order_purchase_timestamp) <= 8 "
+           "AND o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2018-09-01'")
+    assert validar_sql(sql, comparacao=c).ok

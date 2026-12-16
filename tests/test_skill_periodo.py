@@ -131,3 +131,25 @@ def test_trimestre_sem_dados_nao_decide():
 
 def test_ultimo_semestre_continua_relativo():
     assert resolver_periodo("Receita do último semestre")["inicio"] == "2018-03-01"
+
+
+# comparação 2017 x 2018 nos mesmos meses (avaliação de 16/12/2026)
+from skills.periodo import resolver_comparacao
+
+
+def test_crescimento_de_2017_para_2018_usa_jan_a_ago_nos_dois_anos():
+    c = resolver_comparacao("Quanto a receita cresceu de 2017 para 2018?")
+    assert (c["inicio_a"], c["fim_a"], c["inicio_b"], c["fim_b"]) == (
+        "2017-01-01", "2017-09-01", "2018-01-01", "2018-09-01")
+
+
+def test_outras_formas_de_comparar():
+    assert resolver_comparacao("Compare o ticket médio de 2017 com 2018")
+    assert resolver_comparacao("variação de pedidos entre 2017 e 2018")
+
+
+def test_comparacao_nao_decide_com_meses_ou_um_ano_so():
+    assert resolver_comparacao("Receita de 2017 e 2018 por mês") is None
+    assert resolver_comparacao("compare março de 2017 com março de 2018") is None
+    assert resolver_comparacao("Quanto a receita cresceu em 2018?") is None
+    assert resolver_comparacao("crescimento de 2016 para 2017") is None

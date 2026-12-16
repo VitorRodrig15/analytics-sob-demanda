@@ -48,6 +48,8 @@ def montar_resposta_simples(ctx) -> str | None:
         )
         if ctx.periodo.get("aviso"):
             partes.append(f"Atenção: {ctx.periodo['aviso']}.")
+    if getattr(ctx, "comparacao", None):
+        partes.append(f"Períodos comparados: {ctx.comparacao['descricao']}.")
     # só a fonte principal (a mais parecida com a pergunta): os outros trechos
     # do RAG vêm junto, mas não foram usados no número
     fontes = [c.get("fonte") for c in ctx.contexto_rag if c.get("tipo") != "sql_example"]

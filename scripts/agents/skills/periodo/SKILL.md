@@ -46,3 +46,16 @@ Ela devolve nada e deixa o Gerador seguir as regras do dicionário quando:
 ## Instrução para o agente
 
 Período já resolvido pela skill de período: {descricao}. Filtre o.order_purchase_timestamp >= '{inicio}' AND o.order_purchase_timestamp < '{fim}' e não use nenhum outro intervalo de datas.
+
+## Comparação entre 2017 e 2018
+
+Quando a pergunta compara os dois anos ("quanto a receita cresceu de 2017
+para 2018", "compare 2017 com 2018") sem citar meses, `resolver_comparacao`
+corta os dois anos nos mesmos meses, jan a ago, porque os dados de 2018 vão
+só até agosto. Comparar 2017 inteiro com 8 meses de 2018 dava um crescimento
+falso (avaliação de 16/12/2026). O Validador recusa o SQL que não usar as
+quatro datas. Com meses, semestre ou trimestre citados, a skill não decide.
+
+## Instrução para o agente: comparacao
+
+Comparação entre anos resolvida pela skill de período: {descricao}. Calcule {ano_a} com o.order_purchase_timestamp >= '{inicio_a}' AND o.order_purchase_timestamp < '{fim_a}' e {ano_b} com o.order_purchase_timestamp >= '{inicio_b}' AND o.order_purchase_timestamp < '{fim_b}'. Nunca compare o ano inteiro de {ano_a} com o ano parcial de {ano_b}.

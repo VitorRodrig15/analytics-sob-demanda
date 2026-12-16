@@ -30,6 +30,7 @@ from functools import lru_cache
 from langgraph.graph import END, StateGraph
 from openai import OpenAI
 
+from cliente_llm import ClienteComReserva
 from execucao_resposta import executar_sql, formatar_valor, material_da_resposta, responder
 from tools import ERRO_CONEXAO
 from gerador_sql import gerar_sql
@@ -47,7 +48,7 @@ from skills.conferencia import conferir, resposta_padrao
 from skills.consulta_pronta import montar_consulta
 from skills.continuidade import resolver_continuidade
 from skills.metrica_indisponivel import resolver_metrica
-from skills.periodo import resolver_periodo
+from skills.periodo import resolver_comparacao, resolver_periodo
 from skills.recorte import resolver_recorte
 from skills.resposta_simples import montar_resposta_simples
 from state import AgentContext
@@ -123,6 +124,11 @@ def no_gerador_sql(ctx: AgentContext, client: OpenAI) -> AgentContext:
                 f"skill periodo: {ctx.periodo['inicio']} a {ctx.periodo['fim_inclusivo']} ({ctx.periodo['origem']})"
             )
 
+    if ctx.periodo is None and ctx.comparacao is None:
+        ctx.comparacao = resolver_comparacao(ctx.pergunta)
+        if ctx.comparacao:
+            ctx.registrar(f"skill periodo: comparação {ctx.comparacao['descricao']}")
+
     # skill total vs grupo: o agrupamento vem da pergunta, nao do exemplo
     if ctx.recorte is None:
         ctx.recorte = resolver_recorte(ctx.pergunta)
@@ -142,7 +148,7 @@ def no_gerador_sql(ctx: AgentContext, client: OpenAI) -> AgentContext:
 
     ctx.sql_gerado = gerar_sql(
         ctx.pergunta, ctx.contexto_rag, erro_anterior, client,
-        periodo=ctx.periodo, recorte=ctx.recorte,
+        periodo=ctx.periodo, recorte=ctx.recorte, comparacao=ctx.comparacao,
     )
     ctx.registrar(f"gerador_sql: gerou SQL (tentativa {ctx.tentativas + 1})")
     return ctx
@@ -150,7 +156,7 @@ def no_gerador_sql(ctx: AgentContext, client: OpenAI) -> AgentContext:
 
 def no_validador(ctx: AgentContext) -> AgentContext:
     resultado = validar_sql(
-        ctx.sql_gerado or "", periodo=ctx.periodo,
+        ctx.sql_gerado or "", periodo=ctx.periodo, comparacao=ctx.comparacao,
         pergunta=ctx.pergunta, contexto_rag=ctx.contexto_rag,
     )
     ctx.validacao_ok = resultado.ok
@@ -263,7 +269,8 @@ def _grafo_compilado():
 
 def montar_grafo():
     """Monta e compila o StateGraph com os 5 agentes e o loop de correcao."""
-    client = OpenAI(base_url=NVIDIA_BASE_URL, api_key=os.environ["NVIDIA_API_KEY"])
+    # modelo reserva quando o principal estiver indisponível (cliente_llm.py)
+    client = ClienteComReserva(OpenAI(base_url=NVIDIA_BASE_URL, api_key=os.environ["NVIDIA_API_KEY"]))
 
     grafo = StateGraph(AgentContext)
 

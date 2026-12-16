@@ -21,10 +21,12 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from fastapi import FastAPI, HTTPException
+import psycopg
+from fastapi import FastAPI, HTTPException, Response
 
 import conversas
 from grafo import run_grafo
+from tools import agent_database_url
 
 # turnos anteriores que o grafo recebe: o suficiente para "E no Sudeste?" e
 # "E em 2018?" encadeados, sem encher o prompt da LLM com a conversa toda
@@ -90,9 +92,36 @@ def _armazenamento(funcao, *args):
         raise HTTPException(status_code=503, detail=ERRO_BANCO)
 
 
+def _checar_dados() -> None:
+    """SELECT mínimo no schema dw pela mesma role de leitura do agente."""
+    with psycopg.connect(agent_database_url(), connect_timeout=3) as conn:
+        conn.execute("SELECT 1 FROM dw.orders LIMIT 1")
+
+
+def _checar_conversas() -> None:
+    """Conexão do histórico de conversas (schema chat)."""
+    with conversas._conectar() as conn:
+        conn.execute("SELECT 1 FROM chat.conversas LIMIT 1")
+
+
 @app.get("/health")
-def health() -> dict:
-    return {"status": "ok"}
+def health(response: Response) -> dict:
+    """Confere a API e o banco: os dados (schema dw, role de leitura) e o
+    histórico de conversas (schema chat). Antes respondia "ok" sem olhar o
+    banco (avaliação de 16/12/2026). A LLM não entra: cada checagem custaria
+    uma chamada paga, e o modelo reserva cobre a queda dela."""
+    situacao = {}
+    for nome, checar in (("dados", _checar_dados), ("conversas", _checar_conversas)):
+        try:
+            checar()
+            situacao[nome] = "ok"
+        except Exception as exc:
+            logger.error("/health: %s indisponível: %s", nome, type(exc).__name__)
+            situacao[nome] = "indisponivel"
+    ok = all(v == "ok" for v in situacao.values())
+    if not ok:
+        response.status_code = 503
+    return {"status": "ok" if ok else "degradado", **situacao}
 
 
 @app.post("/conversas", response_model=Conversa, status_code=201)

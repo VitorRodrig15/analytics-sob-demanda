@@ -39,7 +39,11 @@ from tools import ERRO_CONEXAO, agent_database_url, erro_de_conexao
 
 logger = logging.getLogger(__name__)
 
-MAX_ROWS = 50  # mesmo limite de tool_consulta_banco (scripts/tools/tools.py)
+MAX_ROWS = 50  # linhas que a LLM recebe (mesmo limite de tool_consulta_banco)
+# Linhas lidas do banco para contar e somar o resultado completo. Antes, o
+# SELECT já vinha com LIMIT 50: "receita por categoria e o total" (73
+# categorias) somava só 50 e apresentava como total (avaliação de 16/12/2026)
+MAX_ROWS_LEITURA = 5000
 
 LLM_MODEL = os.getenv("LLM_MODEL", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning")
 NVIDIA_BASE_URL = os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
@@ -89,7 +93,8 @@ def executar_sql(sql: str) -> tuple[dict | None, str | None]:
             with conn.cursor() as cur:
                 # quebra de linha antes do ")": se sql terminar com um
                 # comentário de linha, o "--" engoliria o ")" sem essa quebra
-                cur.execute(f"SELECT * FROM ({sql}\n) AS consulta LIMIT {MAX_ROWS}")
+                # uma linha a mais que o limite de leitura: sabe se passou dele
+                cur.execute(f"SELECT * FROM ({sql}\n) AS consulta LIMIT {MAX_ROWS_LEITURA + 1}")
                 columns = [d.name for d in cur.description]
                 rows = cur.fetchall()
     except (psycopg.Error, KeyError) as exc:
@@ -99,11 +104,21 @@ def executar_sql(sql: str) -> tuple[dict | None, str | None]:
             return None, ERRO_CONEXAO
         return None, str(exc).splitlines()[0]
 
+    todas = [dict(zip(columns, row)) for row in rows[:MAX_ROWS_LEITURA]]
     resultado = {
         "colunas": columns,
-        "linhas": [dict(zip(columns, row)) for row in rows],
-        "total_retornado": len(rows),
+        "linhas": todas[:MAX_ROWS],
+        "total_retornado": min(len(todas), MAX_ROWS),
+        # tamanho real do resultado; acima do limite de leitura não se sabe
+        # o número exato
+        "total_linhas": len(todas),
+        "acima_do_limite_de_leitura": len(rows) > MAX_ROWS_LEITURA,
+        "truncado": len(rows) > MAX_ROWS,
     }
+    if resultado["truncado"] and not resultado["acima_do_limite_de_leitura"]:
+        # soma calculada aqui, sobre todas as linhas, porque só as 50
+        # primeiras seguem no estado
+        resultado["somas"] = dict(somar_colunas(todas))
     return resultado, None
 
 
@@ -167,12 +182,11 @@ PEDE_SOMA = re.compile(r"\b(soma|somad[oa]s?|somar|somando|some|somem|somatorio|
 COLUNA_DE_GRUPO = re.compile(r"(^|_)(mes|ano|trimestre|month|year|quarter|id|cep|prefixo|dia|semana)($|_)")
 
 
-def soma_das_linhas(pergunta: str, linhas: list[dict]) -> str | None:
-    """Texto com a soma de cada coluna numérica, ou None quando a pergunta
-    não pede soma ou o resultado tem uma linha só."""
-    texto = unicodedata.normalize("NFKD", pergunta).encode("ascii", "ignore").decode().lower()
-    if len(linhas) < 2 or not PEDE_SOMA.search(texto):
-        return None
+def somar_colunas(linhas: list[dict]) -> list[tuple[str, int | Decimal]]:
+    """(coluna, soma) de cada coluna numérica que é valor, não identificação
+    de grupo, total repetido nem já somada numa linha de total do SQL."""
+    if len(linhas) < 2:
+        return []
     somas = []
     for coluna in linhas[0]:
         valores = [linha.get(coluna) for linha in linhas]
@@ -190,15 +204,53 @@ def soma_das_linhas(pergunta: str, linhas: list[dict]) -> str | None:
         maior = max(Decimal(str(v)) for v in valores)
         if len(valores) > 2 and maior * 2 == Decimal(str(total)):
             continue
-        somas.append(f"{coluna} = {formatar_valor(total)}")
-    if not somas:
+        somas.append((coluna, total))
+    return somas
+
+
+def soma_das_linhas(pergunta: str, linhas: list[dict], resultado: dict | None = None) -> str | None:
+    """Texto com a soma de cada coluna numérica, ou None quando a pergunta
+    não pede soma ou o resultado tem uma linha só. resultado: o dict de
+    executar_sql; quando ele foi cortado, a soma vem de resultado["somas"],
+    calculada sobre todas as linhas, e não das 50 que sobraram."""
+    texto = unicodedata.normalize("NFKD", pergunta).encode("ascii", "ignore").decode().lower()
+    if not PEDE_SOMA.search(texto):
         return None
+    resultado = resultado or {}
+    if resultado.get("acima_do_limite_de_leitura"):
+        # sem todas as linhas, qualquer soma seria parcial
+        return (f"O gestor pediu a soma, mas o resultado tem mais de {MAX_ROWS_LEITURA} linhas e "
+                "não foi possível somar todas. Não informe nenhum total; diga que a soma não pôde "
+                "ser calculada e sugira uma pergunta mais agregada.")
+    if resultado.get("truncado"):
+        somas = list(resultado.get("somas", {}).items())
+        n = resultado.get("total_linhas", len(linhas))
+    else:
+        somas = somar_colunas(linhas)
+        n = len(linhas)
+    if n < 2 or not somas:
+        return None
+    somas = [f"{coluna} = {formatar_valor(total)}" for coluna, total in somas]
     return (
-        f"Soma das {len(linhas)} linhas, calculada pelo sistema (o gestor pediu a "
+        f"Soma das {n} linhas, calculada pelo sistema (o gestor pediu a "
         f"soma/total; use exatamente este valor, não some por conta própria): "
         + "; ".join(somas) + ". Mostre primeiro o valor de cada linha e a soma no final: "
         "o gestor pediu as duas coisas."
     )
+
+
+def aviso_de_corte(resultado: dict | None) -> str | None:
+    """Instrução para a resposta avisar que só parte das linhas foi mostrada."""
+    if not resultado or not resultado.get("truncado"):
+        return None
+    mostradas = len(resultado.get("linhas", []))
+    if resultado.get("acima_do_limite_de_leitura"):
+        total = f"mais de {MAX_ROWS_LEITURA}"
+    else:
+        total = str(resultado.get("total_linhas"))
+    return (f"O resultado completo tem {total} linhas e só as {mostradas} primeiras estão acima. "
+            f"Avise o gestor, numa frase, que está mostrando {mostradas} de {total} linhas; não "
+            "trate as linhas mostradas como se fossem o resultado inteiro.")
 
 
 def filtro_de_regiao_aplicado(pergunta: str, sql: str | None) -> str | None:
@@ -292,6 +344,11 @@ def _montar_user_content(ctx: AgentContext) -> str:
             if ctx.periodo["aviso"]:
                 periodo += f" Avise também: {ctx.periodo['aviso']}."
             partes.append(periodo)
+        if ctx.comparacao:
+            partes.append(
+                f"Períodos comparados na consulta: {ctx.comparacao['descricao']}. Informe ao gestor "
+                "que a comparação usa os mesmos meses nos dois anos e por quê."
+            )
         linhas = ctx.resultado_execucao.get("linhas", [])
         if not linhas:
             partes.append(
@@ -302,10 +359,25 @@ def _montar_user_content(ctx: AgentContext) -> str:
                 "resultado para mostrar."
             )
         else:
+            # coluna com o mesmo valor em todas as linhas (SUM() OVER ()): sai
+            # das linhas e aparece uma vez. Senão a LLM repetia o total ao
+            # lado de cada uma das 50 categorias (16/12/2026)
+            repetidas = {}
+            if len(linhas) > 1:
+                for coluna in linhas[0]:
+                    valores = {linha.get(coluna) for linha in linhas}
+                    if len(valores) == 1 and isinstance(linhas[0][coluna], (int, float, Decimal)):
+                        repetidas[coluna] = linhas[0][coluna]
             formatadas = [
-                {coluna: formatar_valor(valor) for coluna, valor in linha.items()}
+                {coluna: formatar_valor(valor) for coluna, valor in linha.items() if coluna not in repetidas}
                 for linha in linhas
             ]
+            if repetidas:
+                partes.append(
+                    "Colunas com o mesmo valor em todas as linhas (é um total, mostre uma vez só, "
+                    "não ao lado de cada linha): "
+                    + "; ".join(f"{c} = {formatar_valor(v)}" for c, v in repetidas.items())
+                )
             partes.append(
                 "Resultado real da consulta ao banco (colunas e linhas). Os "
                 "números já estão no formato brasileiro: copie-os exatamente "
@@ -313,10 +385,13 @@ def _montar_user_content(ctx: AgentContext) -> str:
                 f"colunas: {ctx.resultado_execucao.get('colunas')}\n"
                 f"linhas: {formatadas}"
             )
+            corte = aviso_de_corte(ctx.resultado_execucao)
+            if corte:
+                partes.append(corte)
             filtro = filtro_de_regiao_aplicado(ctx.pergunta, ctx.sql_gerado)
             if filtro:
                 partes.append(filtro)
-            soma = soma_das_linhas(ctx.pergunta, linhas)
+            soma = soma_das_linhas(ctx.pergunta, linhas, ctx.resultado_execucao)
             if soma:
                 partes.append(soma)
         if contexto:

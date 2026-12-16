@@ -116,3 +116,28 @@ def resolver_periodo(pergunta: str) -> dict | None:
         "origem": origem,
         "aviso": aviso,
     }
+
+
+# Comparação entre 2017 e 2018 ("quanto a receita cresceu de 2017 para 2018"):
+# os dados de 2018 vão até agosto, então os dois anos são cortados nos mesmos
+# meses. A avaliação de 16/12/2026 viu 2017 inteiro contra jan-ago de 2018,
+# um crescimento de 21% que não existe nessa comparação.
+COMPARA = re.compile(r"cresc|variac|compar|versus|\bvs\b|em relacao|diferenca|evolu|"
+                     r"\bde (2017|2018) (para|a|ate) (2017|2018)\b|\bentre (2017|2018) e (2017|2018)\b")
+# meses, semestres ou trimestres citados: o recorte já é explícito, a LLM segue
+MESES_EXPLICITOS = re.compile(rf"\b({'|'.join(MESES)}|semestre|trimestre|jan|fev|mar|abr|mai|jun|jul|ago)\b")
+
+
+def resolver_comparacao(pergunta: str) -> dict | None:
+    """Devolve os dois intervalos com os mesmos meses (jan a ago) quando a
+    pergunta compara 2017 com 2018 sem citar meses; senão None."""
+    texto = _normalizar(pergunta)
+    anos = sorted(set(re.findall(r"\b(20\d{2})\b", texto)))
+    if anos != ["2017", "2018"] or not COMPARA.search(texto) or MESES_EXPLICITOS.search(texto):
+        return None
+    return {
+        "ano_a": "2017", "inicio_a": "2017-01-01", "fim_a": "2017-09-01",
+        "ano_b": "2018", "inicio_b": "2018-01-01", "fim_b": "2018-09-01",
+        "descricao": "jan a ago de 2017 contra jan a ago de 2018 (mesmos meses nos dois anos: "
+                     "os dados de 2018 vão até agosto)",
+    }
