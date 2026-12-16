@@ -42,6 +42,25 @@ correção**, com 5 agentes especializados:
 
 ![Mapa de ação dos 5 agentes: Orquestrador, Semântico/RAG, Gerador de SQL, Validador e Execução/Resposta, com o loop de correção e as fontes de dados](../../Diagrama_Projeto.png)
 
+> **Nota (16/12/2026): este é o desenho da E1, antes da implementação.** O
+> sistema entregue difere dele em quatro pontos:
+>
+> - **Memória de conversa:** entrou como etapa anterior ao Orquestrador (E6 e
+>   atualização de 08/12). É um complemento da API, não um agente: completa
+>   "E no Sudeste?" com os últimos turnos salvos no banco (schema `chat`).
+> - **Sem gráfico:** a Execução e Resposta entrega só a narrativa com os
+>   números. A visualização ficou como próximo passo.
+> - **Sem etapa de intenção analítica:** o Orquestrador classifica o tipo de
+>   resposta (dado, definição, esclarecimento, fora de escopo). Período e
+>   recorte saem por regra fixa (skills), e ranking, comparação e tendência
+>   ficam com o Gerador de SQL.
+> - **Modelo:** o GPT-OSS-20B foi descontinuado pela NVIDIA. O sistema usa o
+>   Nemotron 3 Nano (`LLM_MODEL`), com um modelo reserva
+>   (`LLM_MODEL_RESERVA`) para quando o principal estiver fora do ar.
+>
+> O caminho atual de uma pergunta está no README principal
+> (seção "A solução: 5 agentes especializados + RAG") e na apresentação final.
+
 **Fluxo principal:** `Usuário → Orquestrador → Semântico/RAG → Gerador de SQL → Validador → Execução → Usuário`
 
 **Loop de correção:** se o Validador encontrar um erro, ou se a execução

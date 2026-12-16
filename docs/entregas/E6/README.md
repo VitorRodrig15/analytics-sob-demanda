@@ -1,6 +1,6 @@
 # E6 — API e Interface do Usuário
 
-**Período:** 24/11 a 28/11/2026 · **Foco:** Interface · **Status:** 🚧 Em andamento (6.1 a 6.5 funcionando, ver "O que ainda falta" abaixo)
+**Período:** 24/11 a 28/11/2026 · **Foco:** Interface · **Status:** ✅ Concluída (6.1 a 6.5; pendências em "O que ficou em aberto", abaixo)
 
 Esta entrega cobre os itens 6.1 a 6.5: expor o grafo multiagente da E5 por trás de
 uma API REST, e construir um frontend de verdade pra alguém sem acesso ao terminal
@@ -11,7 +11,7 @@ ia conseguir usar isso.
 ## 6.1 API REST com FastAPI
 
 [`scripts/interface/api.py`](../../../scripts/interface/api.py) expõe dois endpoints: `GET /health`
-(checagem simples) e `POST /perguntar` (recebe `{"pergunta": "..."}` e devolve a
+(desde 16/12/2026 confere também o banco: dados e conversas, com 503 se algum falhar) e `POST /perguntar` (recebe `{"pergunta": "..."}` e devolve a
 resposta). Os modelos de entrada/saída são `Pydantic` (`PerguntaRequest`,
 `PerguntaResponse`, `Fonte`), e é a partir deles que o FastAPI gera sozinho a
 documentação Swagger/OpenAPI em `/docs` — não escrevi nenhuma linha de doc manual,
@@ -118,19 +118,18 @@ docker compose exec -e DATABASE_URL= app chainlit run scripts/interface/chainlit
 Depois, `http://localhost:8000/docs` (Swagger) e `http://localhost:8001`
 (chat).
 
-## O que ainda falta
+## O que ficou em aberto
 
-- **Início automático:** hoje os dois processos (`uvicorn`, `chainlit run`)
-  precisam ser subidos manualmente dentro do container a cada vez — o
-  `Dockerfile` ainda só faz `sleep infinity`. Automatizar isso (CMD, ou um
-  `docker-compose` com dois serviços) fica para fechar a entrega.
-- **CORS:** a API não tem `CORSMiddleware` configurado ainda. Não dá problema
-  hoje porque o Chainlit chama a API do lado do servidor (não do navegador),
-  mas se um dia o frontend for separado (ex: hospedado estático, à parte da
-  API), vai precisar.
-- **Testes automatizados da API:** o que validei até aqui foi manual
-  (Swagger, curl, chat) — ainda não escrevi um teste tipo `pytest` para os
-  endpoints.
-- **Hospedagem (E6 ainda em aberto):** decisão de onde a API e o frontend vão
-  rodar em produção/demonstração (hoje só local, via Docker) ainda não foi
-  tomada.
+Situação em 16/12/2026, na conclusão do projeto:
+
+- **Início automático:** ainda em aberto. Os dois processos (`uvicorn`,
+  `chainlit run`) sobem à mão dentro do container, e o `Dockerfile` só faz
+  `sleep infinity`. O passo a passo está no README principal.
+- **CORS:** ainda sem `CORSMiddleware`. Não é necessário hoje, porque o
+  Chainlit chama a API do lado do servidor; passa a ser se o frontend for
+  hospedado à parte.
+- **Testes automatizados da API:** feito. `tests/test_conversas_api.py` cobre
+  as rotas de conversa, `/perguntar` e `/health`, sem banco nem LLM reais onde
+  não é preciso.
+- **Hospedagem:** decidido manter local, via Docker, para a demonstração. Não
+  há ambiente de produção.

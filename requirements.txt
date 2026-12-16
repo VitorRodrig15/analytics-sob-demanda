@@ -1,31 +1,35 @@
-# ---------- Orquestracao de agentes ----------
-langgraph>=0.6
-langchain>=0.3
+# Versões fixas (==): as que rodam no container e passaram nos 335 testes e
+# nas avaliações de 16/12/2026. Para atualizar, troque a versão, reconstrua
+# a imagem e rode os testes e a avaliação de novo.
 
-# ---------- LLM (GPT-OSS-20B) + embeddings via NVIDIA NIM ----------
-langchain-nvidia-ai-endpoints>=0.3
-openai>=1.40                 # cliente usado para falar com o NIM (API compativel com a OpenAI)
+# ---------- Orquestracao de agentes ----------
+langgraph==1.2.24
+langchain==1.5.2
+
+# ---------- LLM (Nemotron) + embeddings via NVIDIA NIM ----------
+langchain-nvidia-ai-endpoints==1.5.0
+openai==3.59.0                 # cliente usado para falar com o NIM (API compativel com a OpenAI)
 
 # ---------- Embeddings locais (alternativa leve, sem torch) ----------
-fastembed>=0.4
+fastembed==0.9.1
 
 # ---------- API ----------
-fastapi>=0.115
-uvicorn[standard]>=0.30
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
 
 # ---------- Frontend (E6 - 6.3/6.4) ----------
-chainlit>=2.0
-httpx>=0.27                  # chamada HTTP do frontend Chainlit -> API FastAPI
+chainlit==2.12.0
+httpx==0.28.1                  # chamada HTTP do frontend Chainlit -> API FastAPI
 
 # ---------- Banco / PG Vector ----------
-psycopg[binary]>=3.2
-pgvector>=0.3
-sqlalchemy>=2.0
+psycopg[binary]==3.3.9
+pgvector==0.5.1
+sqlalchemy==2.1.9
 
 # ---------- Ingestao e analise dos dados (2.2) ----------
-pandas>=2.2
-tabulate>=0.9                # tabelas em Markdown no relatorio de perfil
+pandas==3.1.1
+tabulate==0.10.0                # tabelas em Markdown no relatorio de perfil
 
 # ---------- Validacao e testes (E5) ----------
-sqlglot>=25
-pytest>=8
+sqlglot==30.35.0
+pytest==9.2.0

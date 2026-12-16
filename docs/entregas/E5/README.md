@@ -23,8 +23,10 @@ de começar a codar, está em [`docs/entregas/E5/design.md`](design.md).
 
 ## Apresentação desta entrega
 
-- [Ver o código-fonte no GitHub](../../apresentacoes/apresentacao_E5/apresentacao_E5.html)
-- [Baixar só a apresentação (.zip)](../../apresentacoes/apresentacao_E5.zip) — baixa e extraia para abrir o `.html` localmente, sem clonar o repositório inteiro
+As apresentações de cada entrega foram feitas ao vivo e não ficam no
+repositório. O conteúdo desta entrega está resumido na
+[apresentação final](../../apresentacoes/apresentacao_final/apresentacao_final.html)
+([.zip para baixar](../../apresentacoes/apresentacao_final/apresentacao_final.zip)).
 
 ## 5.1 Demais agentes implementados
 

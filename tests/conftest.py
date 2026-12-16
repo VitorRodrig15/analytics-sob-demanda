@@ -14,3 +14,11 @@ for subpasta in ("agents", "tools", "interface", "ingestao", "legado", "testes_m
     caminho = str(SCRIPTS_DIR / subpasta)
     if caminho not in sys.path:
         sys.path.insert(0, caminho)
+
+# Nenhum teste chama a LLM real, mas montar o grafo e o cliente de embeddings
+# lê NVIDIA_API_KEY. Sem a variável (fora do container, sem .env), 5 testes
+# caíam com KeyError (avaliação de 16/12/2026). Uma chave falsa basta: as
+# chamadas à NVIDIA são substituídas por mocks nesses testes.
+import os
+
+os.environ.setdefault("NVIDIA_API_KEY", "chave-falsa-so-para-testes")

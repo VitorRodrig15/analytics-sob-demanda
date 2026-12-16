@@ -368,6 +368,8 @@ docker compose exec app python scripts/testes_manuais/avaliar_conversas.py --sem
 
 Melhorias feitas depois das entregas, a partir de revisões do projeto.
 
+**16/12/2026: documentação e manutenção.** Fechando os pontos menores da avaliação: a E6 passou a "concluída", com o que ficou em aberto (início automático e CORS); os READMEs da E4 e da E5 apontam para a apresentação final, já que as apresentações de cada entrega não ficam no repositório; a E1 ganhou uma nota com o que mudou desde o diagrama (memória, sem gráfico, sem etapa de intenção analítica, modelo trocado); o `requirements.txt` fixa as versões que rodam hoje (`==`); e os testes passam também sem a variável `NVIDIA_API_KEY` (o `conftest.py` usa uma chave falsa, já que nenhum teste chama a LLM).
+
 **16/12/2026: placar novo e local do cliente.** As 22 perguntas rodaram de novo no código atual (66 de 66) e a bateria de analistas ganhou placar final (78 de 96; ver [Resultados](#resultados-da-avaliação-e7)). A maior causa de falha, estado e cidade do vendedor no lugar do cliente, virou regra na skill `filtros`: sem falar em vendedor, o Validador recusa `seller_state`, `seller_city` e `seller_region` e indica a coluna do cliente. Placar da bateria: 84 de 96. Testes: 335.
 
 **16/12/2026: correções da avaliação do supervisor.** A avaliação externa apontou respostas erradas sem aviso; quatro foram corrigidas:

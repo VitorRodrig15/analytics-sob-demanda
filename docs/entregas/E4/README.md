@@ -13,8 +13,10 @@ calling real (o parâmetro `tools` da API, formato OpenAI).
 
 ## Apresentação desta entrega
 
-- [Ver o código-fonte no GitHub](../../apresentacoes/apresentacao_E4/apresentacao_E4.html)
-- [Baixar só a apresentação (.zip)](../../apresentacoes/apresentacao_E4.zip) — baixa e extraia para abrir o `.html` localmente, sem clonar o repositório inteiro
+As apresentações de cada entrega foram feitas ao vivo e não ficam no
+repositório. O conteúdo desta entrega está resumido na
+[apresentação final](../../apresentacoes/apresentacao_final/apresentacao_final.html)
+([.zip para baixar](../../apresentacoes/apresentacao_final/apresentacao_final.zip)).
 
 ## 4.1 Primeiro agente implementado
 
