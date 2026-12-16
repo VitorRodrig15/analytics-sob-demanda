@@ -65,3 +65,12 @@ reprovado.
   forma de pagamento citados na pergunta ainda dependem do Gerador.
 - Uma métrica nova no dicionário passa a valer automaticamente, desde que o
   SQL de referência dela traga os filtros obrigatórios.
+
+## Local do cliente por padrão
+
+"Top 5 estados por receita" e "10 cidades com maior receita" saíam pelo
+estado e pela cidade do vendedor (6 das 18 falhas da bateria de analistas em
+16/12/2026). Quando a pergunta não fala em vendedor (vendedor, lojista, loja,
+seller, origem ou churn, que é de vendedores no dicionário), o SQL que usa `seller_state`, `seller_city`, `seller_region`
+ou `seller_zip_code_prefix` é reprovado, e o motivo indica a coluna do
+cliente correspondente. É a mesma regra que o dicionário já tem para região.

@@ -161,6 +161,17 @@ def montar(cur) -> list[dict]:
          [7218125.12], grupo="H conversa")
     item("h3_meses_e_depois_regiao", ["Receita de todos os meses de 2018", "E só no Sudeste?"],
          extremos(se18), grupo="H conversa")
+    # ---------- I. casos da avaliação do supervisor (16/12/2026) ----------
+    # mais de 50 grupos com total: antes o total saía só das 50 primeiras linhas
+    cat18 = valores(consultar(cur, f"SELECT p.product_category_name, ROUND(SUM(oi.price),2) {RECEITA}"
+                                   f"{A18} GROUP BY 1 ORDER BY 2 DESC".replace(
+        "JOIN dw.customers c", "JOIN dw.products p ON p.product_id = oi.product_id JOIN dw.customers c")))
+    item("i1_categorias_2018_e_total", "Qual a receita por categoria em 2018 e o total?",
+         [cat18[0], 7218125.12], grupo="I avaliação do supervisor")
+    top10 = valores(consultar(cur, f"SELECT c.customer_city, ROUND(SUM(oi.price),2) {RECEITA}{A18} "
+                                   "GROUP BY 1 ORDER BY 2 DESC LIMIT 10"))
+    item("i2_top10_cidades_2018", "Quais as 10 cidades com maior receita em 2018?",
+         [top10[0], top10[-1]], grupo="I avaliação do supervisor")
     return itens
 
 

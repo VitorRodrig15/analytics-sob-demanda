@@ -121,6 +121,28 @@ def filtro_faltando(sql: str, pergunta: str) -> str | None:
     )
 
 
+# Local do vendedor só quando a pergunta fala em vendedor. "Top 5 estados por
+# receita" e "10 cidades com maior receita" saíam pelo estado e pela cidade do
+# vendedor: 6 das 18 falhas da bateria de analistas (16/12/2026). O padrão é o
+# cliente, como já é para região (regra do dicionário).
+LOCAL_DO_VENDEDOR = {"seller_state": "c.customer_state", "seller_city": "c.customer_city",
+                     "seller_region": "c.customer_region", "seller_zip_code_prefix": "c.customer_zip_code_prefix"}
+FALA_DE_VENDEDOR = re.compile(r"\b(vendedor\w*|seller\w*|lojista\w*|loja\w*|origem|churn)\b")
+
+
+def local_do_vendedor_sem_pedido(arvore, pergunta_norm: str) -> str | None:
+    """Motivo da reprovação quando o SQL usa o local do vendedor e a pergunta
+    não fala em vendedor."""
+    if FALA_DE_VENDEDOR.search(pergunta_norm):
+        return None
+    usadas = sorted({c.name for c in arvore.find_all(exp.Column) if c.name in LOCAL_DO_VENDEDOR})
+    if not usadas:
+        return None
+    trocas = ", ".join(f"{LOCAL_DO_VENDEDOR[c]} no lugar de {c}" for c in usadas)
+    return (f"A pergunta nao fala em vendedor, entao estado, cidade e regiao sao do cliente: use "
+            f"{trocas} (JOIN dw.customers c ON c.customer_id = o.customer_id).")
+
+
 def conferir_filtros(sql: str, pergunta: str, contexto_rag: list[dict]) -> str | None:
     """Devolve o motivo da reprovação, ou None se todos os filtros foram
     pedidos pela pergunta ou pela métrica e nenhum filtro pedido faltou."""
@@ -131,6 +153,9 @@ def conferir_filtros(sql: str, pergunta: str, contexto_rag: list[dict]) -> str |
     if motivo:
         return motivo
     pergunta_norm = _normalizar(pergunta)
+    motivo = local_do_vendedor_sem_pedido(arvore, pergunta_norm)
+    if motivo:
+        return motivo
     permitidas = None  # calculado só se precisar
 
     for where in arvore.find_all(exp.Where):

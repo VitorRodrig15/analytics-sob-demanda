@@ -91,10 +91,12 @@ e confere valor, intenção, texto e estabilidade entre as execuções.
 | Tempo médio por pergunta | 16,3s | **6,4s** |
 | Tempo nas perguntas simples | 10,8s | **2,7s** |
 
-Tempo médio por etapa na última rodada: Orquestrador 1,07s · Semântico/RAG
-0,66s · Gerador de SQL 2,90s · Validador 0,01s · Execução e Resposta 2,77s.
+**Nova rodada em 16/12/2026, no código atual** (depois da memória, das regras
+novas e das correções da avaliação do supervisor): **66 de 66** de novo, com
+tempo médio de 8,2s. Tempo médio por etapa: Orquestrador 1,65s · Semântico/RAG
+0,66s · Gerador de SQL 2,99s · Validador 0,00s · Execução e Resposta 4,07s.
 Relatório completo em [`docs/avaliacao/relatorio.md`](docs/avaliacao/relatorio.md).
-Além disso, 332 testes automatizados (pytest, sem chamar a LLM) protegem as
+Além disso, 335 testes automatizados (pytest, sem chamar a LLM) protegem as
 regras, as rotas e as skills.
 
 **Memória de conversa:** 9 conversas de 2 ou 3 turnos
@@ -114,8 +116,33 @@ soma, recortes com total, cruzamentos, rankings, comparações e continuações)
 com valores calculados direto no banco
 ([`docs/avaliacao/analistas.jsonl`](docs/avaliacao/analistas.jsonl)). A
 primeira rodada deu **20 de 30** e expôs 4 falhas de regra fixa, corrigidas no
-mesmo dia; as perguntas afetadas passaram nas novas rodadas. O que ficou em
-aberto está em [Limites e próximos passos](#limites-e-próximos-passos).
+mesmo dia. É o teste mais próximo de perguntas novas: as regras não saíram
+dele, ao contrário das 22 perguntas acima.
+
+**Placar final em 16/12/2026:** 32 perguntas (as 30 mais 2 casos da avaliação
+do supervisor: categorias com total, mais de 50 grupos, e as 10 cidades de
+maior receita), 3 vezes cada, no código atual: **78 de 96 (81%)**. 24 das 32
+perguntas acertaram as 3 vezes. As 18 falhas, por causa:
+
+| Causa | Falhas | Perguntas |
+|---|---|---|
+| Estado ou cidade do vendedor no lugar do cliente (**corrigida**) | 6 | top 5 estados, top 10 cidades |
+| Cruzamento de duas dimensões (região e mês) | 3 | receita por região e por mês |
+| Pedidos sem o filtro de entregues (299 em vez de 283) | 2 | pedidos de SP por mês |
+| Crescimento certo (141,13%), sem os valores dos dois anos | 2 | crescimento 2018 x 2017 |
+| Mês a mês 2018 x 2017 montado errado pela LLM | 2 | cada mês de 2018 contra 2017 |
+| Continuação "E só no Sudeste?" esgotou as tentativas | 2 | meses de 2018, depois o Sudeste |
+| Linha de total com UNION (duas instruções, recusada) | 1 | faturamento mensal com total |
+
+A causa maior foi corrigida no mesmo dia com uma regra fixa (skill `filtros`:
+sem falar em vendedor, estado e cidade são do cliente). As duas perguntas
+fizeram 6 de 6 na nova rodada, e o placar passa para **84 de 96 (88%)**; as 22
+perguntas principais continuaram certas.
+
+Nenhuma falha deu número errado como se fosse certo por causa de corte ou de
+período: a soma das 73 categorias acertou 3 de 3. Relatório em
+[`docs/avaliacao/relatorio_analistas.md`](docs/avaliacao/relatorio_analistas.md).
+O que ficou em aberto está em [Limites e próximos passos](#limites-e-próximos-passos).
 
 ## Limites e próximos passos
 
@@ -124,11 +151,10 @@ O que a avaliação mostrou que ainda não está resolvido:
 | Limite | Exemplo | Próximo passo |
 |---|---|---|
 | Agrupar por duas dimensões ao mesmo tempo | "Receita por região e por mês": o Gerador inventa colunas | Skill de recorte com mais de uma dimensão e exemplo de SQL no dicionário |
-| "Estado" sem qualificação | "Top 5 estados por receita" usou o estado do vendedor | Definir o padrão (cliente, como em região) no dicionário |
 | Filtro de pedidos entregues | Às vezes esquecido, e o Validador não pega | Validador exigir o filtro nas métricas que pedem |
 | Perguntas de CPF | Vão para "fora de escopo" em vez de "dado inexistente" | Ajustar o Orquestrador |
 | Resultado grande | "Margem por categoria" às vezes estoura o limite de tokens; a resposta mostra só as 50 primeiras linhas (com aviso) | Resumir o resultado antes de enviar à LLM |
-| Avaliação circular | O 66/66 foi medido nas perguntas que originaram as regras | Placar final da bateria de analistas no código atual |
+| Perguntas novas | A bateria de analistas, que não originou as regras, dá 88% (84 de 96) | Atacar as causas restantes da tabela acima |
 
 Limites de desenho: os datasets de avaliação são pequenos (fecham os erros
 conhecidos, não provam que não haverá novos); a memória usa só os últimos 3
@@ -328,7 +354,7 @@ outra. O botão de lápis no canto de cima faz o mesmo que `/nova`. Quando a per
 **7. Testes e avaliação (E7):**
 
 ```bash
-docker compose exec app python -m pytest                                   # 332 testes, sem LLM
+docker compose exec app python -m pytest                                   # 335 testes, sem LLM
 docker compose exec app python scripts/testes_manuais/avaliar_agentes.py   # avaliação com a LLM real (3 execuções por pergunta)
 docker compose exec app python scripts/testes_manuais/avaliar_conversas.py                 # memória: conversas com a LLM real
 docker compose exec app python scripts/testes_manuais/avaliar_conversas.py --sem-memoria   # linha de base, só o último turno
@@ -341,6 +367,8 @@ docker compose exec app python scripts/testes_manuais/avaliar_conversas.py --sem
 ## Atualizações
 
 Melhorias feitas depois das entregas, a partir de revisões do projeto.
+
+**16/12/2026: placar novo e local do cliente.** As 22 perguntas rodaram de novo no código atual (66 de 66) e a bateria de analistas ganhou placar final (78 de 96; ver [Resultados](#resultados-da-avaliação-e7)). A maior causa de falha, estado e cidade do vendedor no lugar do cliente, virou regra na skill `filtros`: sem falar em vendedor, o Validador recusa `seller_state`, `seller_city` e `seller_region` e indica a coluna do cliente. Placar da bateria: 84 de 96. Testes: 335.
 
 **16/12/2026: correções da avaliação do supervisor.** A avaliação externa apontou respostas erradas sem aviso; quatro foram corrigidas:
 

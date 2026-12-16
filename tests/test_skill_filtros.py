@@ -145,3 +145,23 @@ def test_validador_reprova_e_manda_o_gerador_refazer():
 ])
 def test_regioes_da_pergunta(pergunta, esperado):
     assert regioes_da_pergunta(pergunta) == esperado
+
+
+# local do vendedor só quando a pergunta fala em vendedor (16/12/2026)
+SQL_UF_VENDEDOR = ("SELECT s.seller_state, SUM(oi.price) FROM dw.orders o JOIN dw.order_items oi "
+                   "ON oi.order_id = o.order_id JOIN dw.sellers s ON s.seller_id = oi.seller_id "
+                   "WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY 2 DESC LIMIT 5")
+
+
+def test_estado_sem_falar_em_vendedor_usa_o_cliente():
+    motivo = conferir_filtros(SQL_UF_VENDEDOR, "Top 5 estados por receita em 2018", [])
+    assert motivo and "c.customer_state no lugar de seller_state" in motivo
+
+
+def test_cidade_do_vendedor_tambem_e_reprovada():
+    sql = SQL_UF_VENDEDOR.replace("seller_state", "seller_city")
+    assert "c.customer_city" in conferir_filtros(sql, "Quais as 10 cidades com maior receita?", [])
+
+
+def test_pergunta_sobre_vendedor_pode_usar_o_local_do_vendedor():
+    assert conferir_filtros(SQL_UF_VENDEDOR, "Top 5 estados dos vendedores por receita", []) is None

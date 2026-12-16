@@ -28,3 +28,5 @@
 {"id": "h1_meses_e_depois_outro_ano", "grupo": "H conversa", "turnos": ["Qual foi a receita de todos os meses de 2017?", "E em 2018?"], "intencao": ["dado", "ambas"], "valores": [924645.0, 977544.69, 838576.64]}
 {"id": "h2_regioes_e_depois_a_soma", "grupo": "H conversa", "turnos": ["Qual a receita por região em 2018?", "E a soma delas?"], "intencao": ["dado", "ambas"], "valores": [7218125.12]}
 {"id": "h3_meses_e_depois_regiao", "grupo": "H conversa", "turnos": ["Receita de todos os meses de 2018", "E só no Sudeste?"], "intencao": ["dado", "ambas"], "valores": [619518.78, 669161.65, 593259.69]}
+{"id": "i1_categorias_2018_e_total", "grupo": "I avaliação do supervisor", "turnos": ["Qual a receita por categoria em 2018 e o total?"], "intencao": ["dado", "ambas"], "valores": [755724.5, 7218125.12]}
+{"id": "i2_top10_cidades_2018", "grupo": "I avaliação do supervisor", "turnos": ["Quais as 10 cidades com maior receita em 2018?"], "intencao": ["dado", "ambas"], "valores": [1103641.29, 67902.78]}
